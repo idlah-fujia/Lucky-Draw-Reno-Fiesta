@@ -267,7 +267,7 @@
     var current = eventFilter.value;
     var oddsCurrent = odds.value;
     var options = '<option value="">All events</option>' + state.events.map(function (event) {
-      return '<option value="' + esc(event.slug) + '">' + esc(event.name + (event.edition ? ' · ' + event.edition : '') + (event.archived ? ' (archived)' : '')) + '</option>';
+      return '<option value="' + esc(event.slug) + '">' + esc(event.name + (event.edition ? ' · ' + event.edition : '') + (event.archived ? ' (archived)' : '') + (event.expired ? ' (expired)' : '')) + '</option>';
     }).join('');
     eventFilter.innerHTML = options;
     odds.innerHTML = state.events.filter(function (event) { return !event.archived; }).map(function (event) {
@@ -449,6 +449,12 @@
     return from.day + ' ' + month + ' ' + from.year + '–' + to.day + ' ' + endMonth + ' ' + to.year;
   }
 
+  function expiryBits(event) {
+    var when = event.expiresLabel || event.expires || '';
+    var badge = event.expired ? ' <span class="pill not_attended" data-testid="event-expired">Expired</span>' : '';
+    return '<span class="sub">Expires ' + esc(when || '—') + '</span>' + badge;
+  }
+
   function renocodeBits(event) {
     var code = event.renocodeCode || '';
     var note = code
@@ -471,7 +477,7 @@
       var onSpin = versionLink('event_day', '/spin');
       var onForm = (hostFor('event_day') || '/events').replace(/\/$/, '');
       liveCard = '<div class="event-qr live" data-testid="event-qr-row"><img alt="On-site QR for ' + esc(live.name) + '" src="/api/admin/qr/on-site">' +
-        '<div><b>' + esc(live.name) + (live.edition ? ' · ' + esc(live.edition) : '') + '</b> <span class="live-now" data-testid="live-event">LIVE NOW</span>' +
+        '<div><b>' + esc(live.name) + (live.edition ? ' · ' + esc(live.edition) : '') + '</b> <span class="live-now" data-testid="live-event">LIVE NOW</span>' + expiryBits(live) +
         '<p class="sub">' + esc(eventDates(live)) + '</p>' + renocodeBits(live) +
         '<p><b>On-site.</b> <a href="' + esc(onSpin) + '">Big screen</a> · <a href="' + esc(onForm) + '">Phone form</a></p>' +
         '<p class="break-url">' + esc(onForm) + '</p></div></div>';
@@ -497,7 +503,7 @@
         var action = '';
         if (admin && !hidden) action += '<button class="mini" type="button" data-live="' + esc(event.slug) + '">Set as live</button>';
         if (admin) action += '<button class="mini" type="button" data-archive="' + esc(event.slug) + '" data-archived="' + (hidden ? 'no' : 'yes') + '">' + (hidden ? 'Unarchive' : 'Archive') + '</button>';
-        return '<div class="event-line"><b>' + esc(event.name) + (event.edition ? ' · ' + esc(event.edition) : '') + (hidden ? ' · archived' : '') + '</b><span>' + esc(eventDates(event)) + '</span>' + renocodeBits(event) + '<span class="event-line-actions">' + action + '</span></div>';
+        return '<div class="event-line"><b>' + esc(event.name) + (event.edition ? ' · ' + esc(event.edition) : '') + (hidden ? ' · archived' : '') + '</b>' + expiryBits(event) + '<span>' + esc(eventDates(event)) + '</span>' + renocodeBits(event) + '<span class="event-line-actions">' + action + '</span></div>';
       }
       compact = '<div class="other-events" data-testid="other-events">' + picker +
         '<span class="other-actions">' + setBtn +
@@ -578,7 +584,7 @@
       var onForm = versionLink('event_day', '/e/' + slug);
       return '<div class="qr-card"><div class="qr-ph"><img alt="On-site QR for ' + esc(event.name) + '" loading="lazy" decoding="async" src="/api/admin/qr/' + slug + '?mount=events" onload="this.parentNode.classList.add(\'ready\')"><span>Loading QR</span></div>' +
         '<div><b>' + esc(event.name) + (event.edition ? ' · ' + esc(event.edition) : '') + '</b>' +
-        '<p class="sub">' + (event.active ? 'Open for entries' : 'Not open') + (eventDates(event) ? ' · ' + esc(eventDates(event)) : '') + '</p>' +
+        '<p class="sub">' + (event.expired ? 'Expired' : (event.active ? 'Open for entries' : 'Not open')) + (eventDates(event) ? ' · ' + esc(eventDates(event)) : '') + (event.expiresLabel ? ' · expires ' + esc(event.expiresLabel) : '') + '</p>' +
         '<p><b>On-site.</b> ' + esc(onForm) + '</p>' +
         '<p><a href="/api/admin/qr/' + slug + '?mount=events" download="spin-' + esc(event.slug) + '.png">Download PNG</a></p></div></div>';
     }).join('');

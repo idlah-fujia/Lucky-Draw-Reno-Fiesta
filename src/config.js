@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { oddsTable } from './prizes.js'
-import { formatEventRange, normalizeStoredEvent } from './events.js'
+import { eventExpired, eventExpiryDate, formatEventRange, normalizeStoredEvent } from './events.js'
 import { eventMode } from './mode.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -74,6 +74,7 @@ export function getConfig() {
 
 export function publicEvent(event, fallbackMode) {
   const normalized = normalizeStoredEvent(event)
+  const expires = eventExpiryDate(normalized)
   return {
     slug: normalized.slug,
     name: normalized.name,
@@ -81,6 +82,9 @@ export function publicEvent(event, fallbackMode) {
     starts: normalized.starts || '',
     ends: normalized.ends || '',
     rangeLabel: formatEventRange(normalized.starts, normalized.ends),
+    expires,
+    expiresLabel: formatEventRange(expires, expires),
+    expired: eventExpired(normalized),
     active: !!normalized.active,
     archived: !!normalized.archived,
     mode: eventMode(normalized, fallbackMode)

@@ -1,5 +1,7 @@
-import { HttpError } from './http.js'
+import { HttpError, todaySGT } from './http.js'
 import { normalizeHeader } from './sheetHeader.js'
+
+export const EVENT_CLOSED_MESSAGE = 'This event has closed.'
 
 export const EVENT_COLUMNS = ['slug', 'name', 'starts', 'ends', 'edition', 'active', 'created_at', 'created_by', 'renocode_code']
 
@@ -112,6 +114,44 @@ export function eventNeedsDateBackfill(header, row) {
   const legacy = cell.date || cell.starts || ''
   if (!legacy) return false
   return !cell.starts || !cell.ends
+}
+
+/** End date plus two calendar months. 31 Dec lands on 28 Feb, or 29 Feb in a leap year. */
+export function addCalendarMonths(iso, months) {
+  const parts = String(iso || '').split('-').map(Number)
+  const year = parts[0]
+  const month = parts[1]
+  const day = parts[2]
+  if (!year || !month || !day) return ''
+  const index = month - 1 + months
+  const targetYear = year + Math.floor(index / 12)
+  const targetMonth = ((index % 12) + 12) % 12
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate()
+  const targetDay = Math.min(day, lastDay)
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${targetYear}-${pad(targetMonth + 1)}-${pad(targetDay)}`
+}
+
+/** The last Singapore calendar day the event still accepts entries and spins. */
+export function eventExpiryDate(event) {
+  const ends = String(event?.ends || event?.starts || event?.date || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ends)) return ''
+  return addCalendarMonths(ends, 2)
+}
+
+/** Locked from the next Singapore day after the expiry date. The expiry day itself stays open. */
+export function eventExpired(event, today) {
+  const expiry = eventExpiryDate(event)
+  if (!expiry) return false
+  const day = today instanceof Date ? todaySGT(today) : (today || todaySGT())
+  return day > expiry
+}
+
+export function assertEventOpen(config, slug, today) {
+  const event = (config?.events || []).find((item) => item.slug === slug)
+  if (event && eventExpired(event, today)) {
+    throw new HttpError(409, EVENT_CLOSED_MESSAGE)
+  }
 }
 
 function dateParts(iso) {

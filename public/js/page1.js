@@ -264,26 +264,30 @@
   function showBlocked(message) {
     document.getElementById('formCard').innerHTML = '<h2>This link can’t be used</h2><p class="sub">' + esc(message) + '</p><p class="sub" style="margin-top:10px">Ask the IDLah booth, or <a id="waLink2" href="https://wa.me/6588949268">WhatsApp us</a>.</p>';
   }
+  function showClosed() {
+    document.getElementById('formCard').innerHTML = '<h2>This event has closed</h2><p class="sub">The lucky draw for this event is no longer open. Ask the IDLah team if you need help with a code from this event.</p><p class="sub" style="margin-top:10px"><a id="waLink2" href="https://wa.me/6588949268">WhatsApp us</a></p>';
+  }
 
   fetch('/api/bootstrap').then(function (res) { return res.json(); }).then(function (data) {
     boot = data;
     if (boot.whatsapp) document.getElementById('waLink').href = 'https://wa.me/' + boot.whatsapp;
     var slug = slugFromLocation();
     if (!slug && isOnSiteHome() && boot.liveSlug) slug = boot.liveSlug;
-    if (!boot.events.length) return showBlocked('No event is open for spins right now.');
-    if (!slug) {
-      renderEvent(boot.events, '');
-      return;
-    }
-    return fetch('/api/events/' + encodeURIComponent(slug)).then(function (res) {
-      return res.json().then(function (json) {
-        if (!res.ok) throw new Error(json.error || 'That event link is not recognised.');
-        return json;
+    if (slug) {
+      return fetch('/api/events/' + encodeURIComponent(slug)).then(function (res) {
+        return res.json().then(function (json) {
+          if (!res.ok) throw new Error(json.error || 'That event link is not recognised.');
+          return json;
+        });
+      }).then(function (data) {
+        if (data.closed || (data.event && data.event.expired)) return showClosed();
+        if (!data.event.active) return showBlocked(eventLabel(data.event) + ' is not open for new entries.');
+        if (!boot.events.length) return showClosed();
+        renderEvent(boot.events, data.event.slug);
       });
-    }).then(function (data) {
-      if (!data.event.active) return showBlocked(eventLabel(data.event) + ' is not open for new entries.');
-      renderEvent(boot.events, data.event.slug);
-    });
+    }
+    if (!boot.events.length) return boot.liveClosed ? showClosed() : showBlocked('No event is open for spins right now.');
+    renderEvent(boot.events, '');
   }).catch(function (error) {
     showBlocked(error.message || 'The form could not load. Check the connection and refresh.');
   });

@@ -14,6 +14,7 @@
   var modal = document.getElementById('modal');
   var boot = { slots: [], kioskResetSeconds: 120, invalidResetSeconds: 12, idleResetSeconds: 90, whatsapp: '6588949268' };
   var screenEvent = new URLSearchParams(location.search).get('event') || '';
+  var screenClosed = false;
   var presetRaw = new URLSearchParams(location.search).get('code') || '';
   if (presetRaw) document.body.classList.add('spin-prefilled');
   var qrPosition = 'top-center';
@@ -305,9 +306,14 @@
     code = '';
     entry = null;
     modal.classList.remove('show');
-    setLock('<b>🔒</b>Enter a spin code to unlock');
+    setLock(screenClosed ? '<b>🔒</b>This event has closed' : '<b>🔒</b>Enter a spin code to unlock');
     setSpin(false, 'Spin locked');
     note.textContent = 'One spin per code. Every spin wins.';
+    if (screenClosed) {
+      panel.innerHTML = '<div class="kiosk-title">This event has closed</div><p class="kiosk-sub">The lucky draw for this event is no longer open.</p>';
+      layoutLed();
+      return;
+    }
     panel.innerHTML =
       '<div class="kiosk-title">Enter your spin code</div>' +
       '<p class="kiosk-sub">' + (onVirtualSpin ? '8 characters from your spin link. No O, 0, I, 1 or L.' : '8 characters from the homeowner’s phone. No O, 0, I, 1 or L.') + '</p>' +
@@ -489,6 +495,7 @@
     var caption = $('kioskQrCaption');
     if (!host || !data || !data.event) return;
     if (!screenEvent) screenEvent = data.event.slug;
+    if (data.event.expired) screenClosed = true;
     var qr = data.qr || {};
     qrPosition = qr.position || 'top-center';
     host.dataset.position = qrPosition;
@@ -546,6 +553,7 @@
       return res.json();
     }).then(function (data) {
       if (!data.event) throw new Error(data.error || 'This screen’s event link is not recognised.');
+      if (data.closed || data.event.expired) screenClosed = true;
       $('eventLabel').innerHTML = esc(data.event.name) + '<small>' + esc(data.event.edition || 'Sure-Win Spin') + (onVirtualSpin ? ' · spin on this phone' : ' · big screen') + '</small>';
       sold = data.soldOut || [];
       SureWinWheel.markSold(wheel, boot.slots, sold);

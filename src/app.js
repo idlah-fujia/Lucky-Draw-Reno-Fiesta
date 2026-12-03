@@ -9,7 +9,7 @@ import QRCode from 'qrcode'
 import { HttpError, rateLimit, requestBaseUrl, todaySGT } from './http.js'
 import { findEvent, getConfig, publicEvent } from './config.js'
 import { eventMode, modeFromMount, modeFromPath, prefixFor, siteMode } from './mode.js'
-import { eventRange, mergeEvents, normalizeStoredEvent, renocodeCode, slugifyEventName } from './events.js'
+import { assertEventOpen, eventExpired, eventRange, mergeEvents, normalizeStoredEvent, renocodeCode, slugifyEventName } from './events.js'
 import { formatCode, generateCode, parseCode } from './codes.js'
 import { proofPath, validProofSig } from './sign.js'
 import { oddsTable, pickPrize, prizeMap, soldOutIds } from './prizes.js'
@@ -163,8 +163,9 @@ export function createApp(deps) {
       invalidResetSeconds: config.invalidResetSeconds || 12,
       idleResetSeconds: config.idleResetSeconds || 90,
       siteMode: fallbackMode(),
-      events: config.events.filter((event) => event.active && !event.archived).map(asPublic),
-      liveSlug: config.liveSlug || '',
+      events: config.events.filter((event) => event.active && !event.archived && !eventExpired(event)).map(asPublic),
+      liveSlug: publiclyLive(config),
+      liveClosed: liveEventClosed(config),
       slots: config.slots
     })
   })
@@ -191,9 +192,11 @@ export function createApp(deps) {
     const event = findEvent(config, c.req.param('slug'))
     if (!event || event.archived) throw new HttpError(404, 'That event link is not recognised.')
     const list = await store.list()
+    const closed = eventExpired(event)
     return c.json({
       event: asPublic(event),
-      soldOut: soldOutIds(list, event.slug, config)
+      soldOut: soldOutIds(list, event.slug, config),
+      closed
     })
   })
 
@@ -206,6 +209,7 @@ export function createApp(deps) {
     const config = await liveConfig()
     const event = findEvent(config, String(body.event_slug || '').trim())
     if (!event || !event.active) throw new HttpError(400, 'Choose the event you attended.')
+    assertEventOpen(config, event.slug)
     const now = new Date()
     const nowIso = now.toISOString()
     const phone = homeownerPhone(body.homeowner_phone)
@@ -368,7 +372,7 @@ export function createApp(deps) {
       id_company: cleanText(body.id_company, { min: 2, max: 120, label: 'the interior design company' })
     }
     const config = await liveConfig()
-    const entry = await store.transaction((list) => saveDesigner(list, parsed.code, fields, new Date().toISOString(), body.event, { allowAnyEvent: anyEventSpin(c, body), afterEvent: modeFromMount(body.mount) === 'after_event' }))
+    const entry = await store.transaction((list) => saveDesigner(list, parsed.code, fields, new Date().toISOString(), body.event, { allowAnyEvent: anyEventSpin(c, body), afterEvent: modeFromMount(body.mount) === 'after_event', config }))
     const list = await store.list()
     return c.json(attachSoldOut(kioskView(entry, config), list, config))
   })
@@ -881,12 +885,25 @@ function openEvent(event) {
   return event && event.active !== false && !event.archived
 }
 
+function publiclyLive(config) {
+  if (!config.liveSlug) return ''
+  const chosen = findEvent(config, config.liveSlug)
+  if (openEvent(chosen) && !eventExpired(chosen)) return chosen.slug
+  return ''
+}
+
+function liveEventClosed(config) {
+  if (!config.liveSlug) return false
+  const chosen = findEvent(config, config.liveSlug)
+  return !!(chosen && eventExpired(chosen))
+}
+
 function pickLive(config) {
   if (config.liveSlug) {
     const chosen = findEvent(config, config.liveSlug)
     if (openEvent(chosen)) return chosen
   }
-  return (config.events || []).find((event) => openEvent(event)) || null
+  return (config.events || []).find((event) => openEvent(event) && !eventExpired(event)) || null
 }
 
 

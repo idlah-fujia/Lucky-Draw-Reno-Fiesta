@@ -1,4 +1,5 @@
 import { HttpError } from './http.js'
+import { assertEventOpen } from './events.js'
 import { soldOutIds } from './prizes.js'
 import { normalizePhone } from './validate.js'
 
@@ -78,7 +79,7 @@ export function saveDesigner(list, code, fields, nowIso, eventSlug, options) {
 }
 
 export function spinEntry(list, code, prize, nowIso, config, eventSlug, options) {
-  const entry = requireEventCode(list, code, eventSlug, options)
+  const entry = requireEventCode(list, code, eventSlug, { ...options, config })
   if (entry.status === 'voided') {
     throw new HttpError(409, 'This code has been voided. Please see the IDLah booth.')
   }
@@ -141,11 +142,13 @@ export function reviewEntry(list, id, action, nowIso, actor = '') {
 
 /** Server-side gate for the kiosk. The browser must not advance without this. */
 export function verifySpinCode(list, code, eventSlug, config, options) {
-  const entry = requireEventCode(list, code, eventSlug, options)
+  const entry = requireEventCode(list, code, eventSlug, { ...options, config })
   return attachSoldOut(kioskView(entry, config), list, config)
 }
 
-function requireEventCode(list, code, eventSlug, { allowAnyEvent = false, afterEvent = false } = {}) {
+function requireEventCode(list, code, eventSlug, options = {}) {
+  const allowAnyEvent = !!options.allowAnyEvent
+  const afterEvent = !!options.afterEvent
   const event = String(eventSlug || '').trim()
   if (!event && !allowAnyEvent) {
     throw new HttpError(400, 'This screen is not tied to an event. Open the spin page with the event link.')
@@ -159,6 +162,7 @@ function requireEventCode(list, code, eventSlug, { allowAnyEvent = false, afterE
   if (event && entry.event_slug !== event) {
     throw new HttpError(409, `This code is for ${entry.event_name}, not this screen.`)
   }
+  assertEventOpen(options.config, entry.event_slug)
   return entry
 }
 
