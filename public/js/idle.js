@@ -71,19 +71,25 @@
     var pageQr = $('kioskQrImg');
     if (!pageQr || !qr) return;
     var src = pageQr.getAttribute('src');
+    var box = qr.parentNode;
     if (!src) {
       qr.hidden = true;
+      if (box && box.classList) box.classList.add('qr-empty');
       return;
     }
     if (qr.getAttribute('src') !== src) qr.setAttribute('src', src);
     qr.hidden = false;
+    if (box && box.classList) box.classList.remove('qr-empty');
   }
   var pageQr = $('kioskQrImg');
   if (pageQr) {
     new MutationObserver(syncQr).observe(pageQr, { attributes: true, attributeFilter: ['src'] });
     pageQr.addEventListener('load', syncQr);
   }
-  qr.onerror = function () { qr.hidden = true; };
+  qr.onerror = function () {
+    qr.hidden = true;
+    if (qr.parentNode && qr.parentNode.classList) qr.parentNode.classList.add('qr-empty');
+  };
   syncQr();
 
   var cv = $('rf-confetti');
@@ -146,9 +152,13 @@
     var eventSlug = new URLSearchParams(location.search).get('event') || '';
     var eventQuery = eventSlug ? '?event=' + encodeURIComponent(eventSlug) : '';
     if (qr) {
-      qr.onerror = function () { qr.hidden = true; };
+      qr.onerror = function () {
+        qr.hidden = true;
+        if (qr.parentNode && qr.parentNode.classList) qr.parentNode.classList.add('qr-empty');
+      };
       qr.src = '/api/kiosk/qr.png?mount=events' + (eventSlug ? '&event=' + encodeURIComponent(eventSlug) : '');
       qr.hidden = false;
+      if (qr.parentNode && qr.parentNode.classList) qr.parentNode.classList.remove('qr-empty');
     }
     var spinUrl = '/events/spin' + eventQuery;
     root.addEventListener('click', function () {

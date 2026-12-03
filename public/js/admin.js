@@ -106,7 +106,7 @@
         '<p class="sub">Created. The QR is centred and uses the usual size.</p>' +
         '<p><a href="' + esc(created.spinUrl) + '">' + esc(versionLabel('event_day')) + ' big screen</a></p>' +
         '<p class="break-url">' + esc(created.formUrl) + '</p>' +
-        '<p><a href="' + esc(created.virtualSpinUrl) + '">' + esc(versionLabel('after_event')) + ' big screen</a></p>' +
+        '<p><a href="' + esc(created.virtualSpinUrl) + '">' + esc(versionLabel('after_event')) + ' phone wheel</a></p>' +
         '<p class="break-url">' + esc(created.virtualFormUrl) + '</p></div></div>';
       return load();
     }).catch(function (error) { err.textContent = error.message; });

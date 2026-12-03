@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700;9..40,800;9..40,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/site.css?v=20261127tnc">
+<link rel="stylesheet" href="/css/site.css?v=20261203fix1">
 </head>
 <body>
 <div class="wrap">
@@ -21,7 +21,7 @@
   <section class="hero">
     <span class="kick">🎡 Sure-Win Spin</span>
     <h1>Signed with your dream ID? <em>Claim your spin code.</em></h1>
-    <p>Every homeowner who signs with an interior designer at our event gets one sure-win spin on the big screen. Top prize: iPhone Duo or iPhone 18 Pro Max.</p>
+    <p id="heroLead">Every homeowner who signs with an interior designer at our event gets one sure-win spin on the big screen. Top prize: iPhone Duo or iPhone 18 Pro Max.</p>
     <div class="steps">
       <span class="step on" id="st1"><i>1</i>Your details</span>
       <span class="step" id="st2"><i>2</i>Designer</span>
@@ -34,7 +34,7 @@
         <ul>
           <li><b>This spin is only for homeowners who visited Reno Fiesta or HomeFest</b> and signed with an ID firm they met there, within 30 days of the event.</li>
           <li><b>Every entry is checked and verified</b> against our internal records, including event check-ins and our partner ID firms.</li>
-          <li><b>Fill this in on your phone, then take the code to the big screen.</b> The wheel is there. Invalid entries are rejected without notification.</li>
+          <li id="whereToSpin"><b>Fill this in on your phone, then take the code to the big screen.</b> The wheel is there. Invalid entries are rejected without notification.</li>
         </ul>
       </div>
     </div>
@@ -114,7 +114,7 @@
         <label class="consent"><input type="checkbox" name="tnc" value="yes" required><span>I have read and agree to the <button type="button" class="tnc-open" id="openTnc" aria-controls="tnc">terms &amp; conditions</button>&nbsp;above.</span></label>
         <div class="err" id="err" role="alert"></div>
         <button class="go" id="nextStep" type="button" data-testid="next-step">Next →</button>
-        <div class="micro"><span><b>✓</b> Every spin wins</span><span><b>✓</b> 1 spin per homeowner</span></div>
+        <div class="micro"><span><b>✓</b> Every spin wins</span><span><b>✓</b> 1 spin per homeowner and designer</span></div>
         </div>
         <div id="step2" data-testid="step-designer" hidden>
           <label class="fl"><span>Designer name</span><input name="designer_name" id="designerName" autocomplete="name" required></label>
@@ -137,9 +137,9 @@
     </div>
   </main>
 </div>
-<footer>© 2026 IDLah Singapore. One spin per homeowner per event edition.</footer>
+<footer id="siteFooter">© 2026 IDLah Singapore. One spin per homeowner and designer pair.</footer>
 <div class="sr" id="live" aria-live="polite"></div>
 <script src="/js/net.js?v=20261126led5"></script>
-<script src="/js/page1.js?v=20261203exp1"></script>
+<script src="/js/page1.js?v=20261203fix1"></script>
 </body>
 </html>

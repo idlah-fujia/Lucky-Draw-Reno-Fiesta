@@ -16,6 +16,19 @@
   function isOnSiteHome() {
     return location.pathname === '/events' || location.pathname === '/events/';
   }
+  function isAfterEvent() {
+    return location.pathname.indexOf('/virtual') === 0;
+  }
+  function applyAudience() {
+    if (!isAfterEvent()) return;
+    var lead = document.getElementById('heroLead');
+    if (lead) lead.textContent = 'Every homeowner who signs with an interior designer at our event gets one sure-win spin on this phone. Top prize: iPhone Duo or iPhone 18 Pro Max.';
+    var where = document.getElementById('whereToSpin');
+    if (where) where.innerHTML = '<b>Fill this in on your phone, then spin here.</b> The wheel opens on this phone. Invalid entries are rejected without notification.';
+    var sub = document.getElementById('stepSub');
+    if (sub) sub.textContent = 'You’ll get a code, then spin on this phone. One spin for this homeowner and designer.';
+  }
+  applyAudience();
   function setErr(message, which) {
     var primary = document.getElementById('err');
     var second = document.getElementById('err2');
@@ -73,15 +86,20 @@
       return;
     }
     var days = eventDays(event);
+    var today = boot && boot.today;
+    if (today) days = days.filter(function (day) { return day <= today; });
     var range = event.starts && event.ends ? (event.starts === event.ends ? event.starts : event.starts + ' to ' + event.ends) : '';
+    if (!days.length && event.starts && today && event.starts > today) {
+      slot.innerHTML = '<label class="fl"><span>Event date</span><select name="event_date" id="eventDate" data-testid="event-date" disabled><option value="">This event has not started</option></select><div class="ed" id="ed" aria-live="polite">The first day is ' + esc(event.starts) + '. A spin date can’t be in the future.</div></label>';
+      return;
+    }
     if (days.length === 1) {
       slot.innerHTML = '<label class="fl"><span>Event date</span><input name="event_date" id="eventDate" data-testid="event-date" value="' + esc(days[0]) + '" readonly required>' +
         '<div class="ed" id="ed" aria-live="polite">Filled from the event' + (range ? ' · ' + esc(range) : '') + '</div></label>';
       return;
     }
     if (days.length > 1) {
-      var today = boot && boot.today;
-      var preferred = today && days.indexOf(today) >= 0 ? today : '';
+    var preferred = today && days.indexOf(today) >= 0 ? today : '';
       slot.innerHTML = '<label class="fl"><span>Event date</span><select name="event_date" id="eventDate" data-testid="event-date" required>' +
         '<option value="">Choose a day</option>' +
         days.map(function (day) { return '<option value="' + day + '">' + day + '</option>'; }).join('') +
@@ -140,9 +158,13 @@
     document.getElementById('step1').hidden = n !== 1;
     document.getElementById('step2').hidden = n !== 2;
     document.getElementById('stepTitle').textContent = n === 2 ? 'Step 2 · Designer details' : 'Step 1 · Homeowner details';
-    document.getElementById('stepSub').textContent = n === 2
-      ? 'These are saved with the entry. The big screen will not ask for them again.'
-      : 'You’ll get a code for the big screen. One spin per homeowner.';
+    document.getElementById('stepSub').textContent = isAfterEvent()
+      ? (n === 2
+        ? 'These are saved with the entry. Next you’ll spin on this phone.'
+        : 'You’ll get a code, then spin on this phone. One spin for this homeowner and designer.')
+      : (n === 2
+        ? 'These are saved with the entry. The big screen will not ask for them again.'
+        : 'You’ll get a code for the big screen. One spin for this homeowner and designer.');
     markStep(n);
     setErr('');
     document.getElementById('formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
