@@ -9,10 +9,10 @@ import { eventFromCells, eventNeedsDateBackfill, eventSheetColumns, formatEventR
 import { getConfig } from '../src/config.js'
 import { LocalStore } from '../src/storage/local.js'
 import { LocalFiles } from '../src/files.js'
-import { todaySGT } from '../src/http.js'
+import { resetRateLimits, todaySGT } from '../src/http.js'
 import { formatCode } from '../src/codes.js'
 import { normalizePhone } from '../src/validate.js'
-import { NOT_ATTENDED_MESSAGE, NO_CHECKIN_MESSAGE, UNAVAILABLE_MESSAGE, renocodeStatus } from '../src/renocode.js'
+import { NOT_ATTENDED_MESSAGE, NO_CHECKIN_MESSAGE, UNAVAILABLE_MESSAGE } from '../src/renocode.js'
 import { envKioskQr } from '../src/kioskQr.js'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -50,6 +50,7 @@ function mailer() {
 }
 
 async function build(options = {}) {
+  resetRateLimits()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spin-'))
   const store = new LocalStore(dir)
   await store.ready()
@@ -961,7 +962,7 @@ test('after-event spins check Renocode attendance and on-site spins do not', asy
     }
   })
   const health = await json(await app.request('/api/health'))
-  assert.equal(health.body.renocode, renocodeStatus())
+  assert.deepEqual(health.body, { ok: true })
   const login = await app.request('/api/admin/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
