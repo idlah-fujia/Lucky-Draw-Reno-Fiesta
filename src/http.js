@@ -1,3 +1,5 @@
+import { getConnInfo } from '@hono/node-server/conninfo'
+
 export class HttpError extends Error {
   constructor(status, message) {
     super(message)
@@ -17,12 +19,38 @@ export function cookies(c) {
   return out
 }
 
+function headerValue(source, name) {
+  if (!source) return ''
+  if (typeof source.get === 'function') return String(source.get(name) || '')
+  if (typeof source === 'function') return String(source(name) || '')
+  return String(source[name] || source[name.toLowerCase()] || '')
+}
+
+/** Rightmost X-Forwarded-For hop is the address the trusted proxy actually saw. */
+export function proxyClientIp(headers) {
+  if (process.env.TRUST_CF_CONNECTING_IP === '1') {
+    const cf = headerValue(headers, 'cf-connecting-ip').trim()
+    if (cf) return cf
+  }
+  const forwarded = headerValue(headers, 'x-forwarded-for')
+  if (forwarded) {
+    const parts = forwarded.split(',').map((part) => part.trim()).filter(Boolean)
+    if (parts.length) return parts[parts.length - 1]
+  }
+  const real = headerValue(headers, 'x-real-ip').trim()
+  return real
+}
+
 export function clientIp(c) {
   if (process.env.TRUST_PROXY === '1') {
-    const forwarded = c.req.header('x-forwarded-for')
-    if (forwarded) return forwarded.split(',')[0].trim()
+    const forwarded = proxyClientIp((name) => c.req.header(name))
+    if (forwarded) return forwarded
   }
-  return c.req.header('x-real-ip') || 'local'
+  try {
+    return getConnInfo(c).remote.address || 'local'
+  } catch {
+    return c.req.header('x-real-ip') || 'local'
+  }
 }
 
 export function requestBaseUrl(c) {
@@ -50,6 +78,10 @@ export function rateLimit(key, limit, windowMs) {
     }
   }
   return bucket.n <= limit
+}
+
+export function resetRateLimits() {
+  buckets.clear()
 }
 
 export function todaySGT(now = new Date()) {
