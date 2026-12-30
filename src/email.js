@@ -3,15 +3,17 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import nodemailer from 'nodemailer'
 import { formatCode } from './codes.js'
+import { claimLinkSecret, claimUrl } from './claimLink.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-export const DESIGNER_FORM_URL = 'https://forms.gle/sRt3hiU156JFMqfT9'
 export const DEPOSIT_STEPS_FILENAME = 'sure-win-deposit-steps.jpg'
 export const DEPOSIT_STEPS_CID = 'sure-win-deposit-steps'
 export const DEPOSIT_STEPS_PATH = path.join(root, 'assets', 'email', DEPOSIT_STEPS_FILENAME)
 
-const DESIGNER_FORM_LINE = 'After the deal is finally confirmed and the down payment has been made, submit this form:'
+export const DESIGNER_CLAIM_LINE = 'Once the homeowner has placed the 5–10% renovation deposit, claim here, upload proof, and track the delivery status on the same link.'
+export const DESIGNER_CLAIM_FALLBACK = 'Once the homeowner has placed the 5–10% renovation deposit, contact IDLah on WhatsApp to claim the prize, upload proof, and track delivery.'
+export const HOMEOWNER_NEXT_HEADING = 'What happens next'
 
 export function fromAddress() {
   return process.env.EMAIL_FROM || 'IDLah Sure-Win <idlah.logistics@gmail.com>'
@@ -433,16 +435,63 @@ function depositStepsHtml() {
   `
 }
 
-function designerFormHtml() {
-  const href = escapeHtml(DESIGNER_FORM_URL)
+function homeownerNextText() {
+  return [
+    HOMEOWNER_NEXT_HEADING,
+    '1. Place the 5–10% renovation deposit with your ID firm.',
+    '2. Let your interior designer (ID) know once it is paid, so they can submit the claim.',
+    '3. The prize is released after IDLah verifies the claim.',
+    '',
+    'Please update your ID once the deposit is paid.'
+  ]
+}
+
+function homeownerNextHtml() {
   return `
-    <p>${DESIGNER_FORM_LINE}</p>
-    <p style="margin:16px 0"><a href="${href}" style="display:inline-block;background:#E90B01;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:999px">Submit the designer form</a></p>
+    <h2 style="font-size:18px;margin:20px 0 8px">${HOMEOWNER_NEXT_HEADING}</h2>
+    <ol style="margin:0 0 12px;padding-left:20px">
+      <li>Place the 5–10% renovation deposit with your ID firm.</li>
+      <li>Let your interior designer (ID) know once it is paid, so they can submit the claim.</li>
+      <li>The prize is released after IDLah verifies the claim.</li>
+    </ol>
+    <p>Please update your ID once the deposit is paid.</p>
+  `
+}
+
+function designerClaimText(url, whatsapp) {
+  if (url) return [DESIGNER_CLAIM_LINE, url]
+  return [DESIGNER_CLAIM_FALLBACK, `WhatsApp https://wa.me/${whatsapp}`]
+}
+
+function designerClaimHtml(url, whatsapp) {
+  if (!url) {
+    return `
+    <p>${DESIGNER_CLAIM_FALLBACK}</p>
+    <p><a href="https://wa.me/${escapeHtml(whatsapp)}">WhatsApp us</a></p>
+  `
+  }
+  const href = escapeHtml(url)
+  return `
+    <p>${DESIGNER_CLAIM_LINE}</p>
+    <p style="margin:16px 0"><a href="${href}" style="display:inline-block;background:#E90B01;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:999px">Claim your prize</a></p>
     <p><a href="${href}">${href}</a></p>
   `
 }
 
-export function resultEmails({ entry, spinUrl, whatsapp }) {
+function designerClaimLink(entry, env) {
+  if (!claimLinkSecret(env)) {
+    console.warn('CLAIM_LINK_SECRET is not set. Designer result emails omit the claim link and point to WhatsApp instead.')
+    return ''
+  }
+  try {
+    return claimUrl(entry.code, env)
+  } catch {
+    console.warn('Could not build a claim link. Designer result emails omit the claim link and point to WhatsApp instead.')
+    return ''
+  }
+}
+
+export function resultEmails({ entry, spinUrl, whatsapp, env = process.env }) {
   const subject = `You won ${entry.prize_label} · Sure-Win Spin`
   const summary = resultSummary({ entry, spinUrl, whatsapp })
   const html = resultHtml({ entry, spinUrl, whatsapp })
@@ -450,17 +499,18 @@ export function resultEmails({ entry, spinUrl, whatsapp }) {
   const homeowner = {
     to: entry.homeowner_email,
     subject,
-    text: summary.join('\n'),
-    html: wrapHtml(`${html}${depositStepsHtml()}`, 720),
+    text: [...summary, '', ...homeownerNextText()].join('\n'),
+    html: wrapHtml(`${html}${homeownerNextHtml()}${depositStepsHtml()}`, 720),
     attachments
   }
   const messages = [homeowner]
   if (entry.designer_email && entry.designer_email !== entry.homeowner_email) {
+    const url = designerClaimLink(entry, env)
     messages.push({
       to: entry.designer_email,
       subject,
-      text: [...summary, '', DESIGNER_FORM_LINE, DESIGNER_FORM_URL].join('\n'),
-      html: wrapHtml(`${html}${designerFormHtml()}${depositStepsHtml()}`, 720),
+      text: [...summary, '', ...designerClaimText(url, whatsapp)].join('\n'),
+      html: wrapHtml(`${html}${designerClaimHtml(url, whatsapp)}${depositStepsHtml()}`, 720),
       attachments
     })
   }

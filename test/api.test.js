@@ -14,6 +14,8 @@ import { formatCode } from '../src/codes.js'
 import { normalizePhone } from '../src/validate.js'
 import { NOT_ATTENDED_MESSAGE, NO_CHECKIN_MESSAGE, UNAVAILABLE_MESSAGE } from '../src/renocode.js'
 import { envKioskQr } from '../src/kioskQr.js'
+import { claimToken, validClaimToken } from '../src/claimLink.js'
+import { CLAIM_LINK_TEST_SECRET } from './claimLink.fixture.js'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -50,6 +52,7 @@ function mailer() {
 }
 
 async function build(options = {}) {
+  if (!process.env.CLAIM_LINK_SECRET) process.env.CLAIM_LINK_SECRET = CLAIM_LINK_TEST_SECRET
   resetRateLimits()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spin-'))
   const store = new LocalStore(dir)
@@ -204,9 +207,17 @@ test('submit, designer, one spin, then the same code shows the prize', async () 
   const designerResult = sent.records.find((record) => record.to === 'alicia@studio.example')
   assert.equal((homeResult.attachments || []).some((item) => item.filename === 'sure-win-deposit-steps.jpg' && item.contentDisposition === 'attachment'), true)
   assert.equal((designerResult.attachments || []).some((item) => item.filename === 'sure-win-deposit-steps.jpg' && item.contentDisposition === 'attachment'), true)
+  assert.match(homeResult.text, /What happens next/)
+  assert.match(homeResult.html, /What happens next/)
   assert.doesNotMatch(`${homeResult.text}\n${homeResult.html}`, /forms\.gle/)
-  assert.match(designerResult.text, /https:\/\/forms\.gle\/sRt3hiU156JFMqfT9/)
-  assert.match(designerResult.html, /https:\/\/forms\.gle\/sRt3hiU156JFMqfT9/)
+  assert.doesNotMatch(`${homeResult.text}\n${homeResult.html}`, /\/claim\//)
+  const claimTokenValue = claimToken(created.body.code, CLAIM_LINK_TEST_SECRET)
+  const claimHref = `https://history.renofiesta.sg/claim/${claimTokenValue}`
+  assert.equal(validClaimToken(claimTokenValue, CLAIM_LINK_TEST_SECRET), true)
+  assert.match(designerResult.text, new RegExp(claimHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  assert.match(designerResult.html, /Claim your prize/)
+  assert.match(designerResult.html, new RegExp(claimHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  assert.doesNotMatch(`${designerResult.text}\n${designerResult.html}`, /forms\.gle/)
 
   const again = await json(await app.request('/api/spin/lookup', {
     method: 'POST', headers: { 'content-type': 'application/json' },

@@ -135,7 +135,9 @@ Set both on the Render service if you want a restart to keep a size when Sheets 
 
 ## Email
 
-Signup emails the homeowner the code and the big-screen link. After the spin, the homeowner and the designer both get the prize and a short summary (names, numbers, company, address, code), plus the attached deposit-steps graphic. The designer email also includes the form to submit after the deal is finally confirmed and the down payment has been made. The homeowner email does not include that form. A failed email never blocks the signup or the spin.
+Signup emails the homeowner the code and the big-screen link. After the spin, the homeowner and the designer both get the prize and a short summary (names, numbers, company, address, code), plus the attached deposit-steps graphic. The designer email includes a **Claim your prize** link to `{CLAIM_BASE_URL}/claim/{token}` on the history portal. The homeowner email explains the next steps (deposit, tell the ID, IDLah verifies the claim) and does not include a claim link. A failed email never blocks the signup or the spin.
+
+The claim token is `{payload}.{sig}`. `payload` is base64url (no padding) of the spin code with spaces removed and uppercased. That compact code is the **`code` column on the Entries sheet** (column B). Emails display the same value as `ABCD 2345`. `sig` is base64url (no padding) of HMAC-SHA256(`CLAIM_LINK_SECRET`, payload bytes), the full 32-byte digest. Set the same `CLAIM_LINK_SECRET` on this service and on the history service. `CLAIM_BASE_URL` defaults to `https://history.renofiesta.sg`. If `CLAIM_LINK_SECRET` is unset, prize emails still send, the claim button is omitted, the designer is asked to WhatsApp IDLah, and the server logs a warning that does not include the secret.
 
 The default sender is `IDLah Sure-Win <idlah.logistics@gmail.com>`. Change it with `EMAIL_FROM`. The first configured transport is used:
 
@@ -151,6 +153,8 @@ Admins can send a test from the Email outbox card. The iPhone prize is a 1% chan
 This is the store the team can open like Excel. One row per entry. The column names match the CSV export:
 
 `id`, `code`, `status`, `event_slug`, `event_name`, `event_edition`, `event_date`, `homeowner_name`, `homeowner_phone`, `homeowner_email`, `delivery_address`, `designer_name`, `designer_phone`, `designer_email`, `id_company`, `proof_key`, `proof_link`, `proof_filename`, `proof_mime`, `proof_bytes`, `prize_id`, `prize_label`, `prize_brand`, `prize_slot`, `decl_contract`, `decl_genuine`, `decl_verify`, `decl_tnc`, `code_email_status`, `result_email_status`, `created_at`, `designer_saved_at`, `spun_at`, `verified_at`, `voided_at`, `updated_at`
+
+The spin code used in claim links is the **`code`** field (Entries column B). It is stored without a space, for example `ABCD2345`. Emails show it as `ABCD 2345`.
 
 The app creates a tab named **Entries** and writes the header itself. Use a new empty spreadsheet.
 
@@ -243,6 +247,7 @@ After-event `/virtual` entries can be checked against Renocode attendance. On ea
 Optional, add in the Render dashboard when you have them. Leave them empty for the trial:
 
 - `EMAIL_FROM`, `RESEND_API_KEY`, or `SMTP_USER` + `SMTP_PASS`, or `GMAIL_CLIENT_ID` + `GMAIL_CLIENT_SECRET` + `GMAIL_REFRESH_TOKEN`
+- `CLAIM_LINK_SECRET` (same value as the history claim portal) and optional `CLAIM_BASE_URL` (default `https://history.renofiesta.sg`)
 - `RENOCODE_SUPABASE_URL`, `RENOCODE_SUPABASE_KEY` (GET only; the key is never logged)
 - `GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
