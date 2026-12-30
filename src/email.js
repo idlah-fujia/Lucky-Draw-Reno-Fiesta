@@ -11,7 +11,7 @@ export const DEPOSIT_STEPS_FILENAME = 'sure-win-deposit-steps.jpg'
 export const DEPOSIT_STEPS_CID = 'sure-win-deposit-steps'
 export const DEPOSIT_STEPS_PATH = path.join(root, 'assets', 'email', DEPOSIT_STEPS_FILENAME)
 
-export const DESIGNER_CLAIM_LINE = 'Once the homeowner has placed the 5–10% renovation deposit, claim here, upload proof, and track the delivery status on the same link.'
+export const DESIGNER_CLAIM_LINE = 'Claim your prize at history.renofiesta.sg: sign in with this email address and your phone number, and we\'ll email you a verification code. Once the homeowner has placed the 5–10% renovation deposit, use the same link to upload proof and track delivery.'
 export const DESIGNER_CLAIM_FALLBACK = 'Once the homeowner has placed the 5–10% renovation deposit, contact IDLah on WhatsApp to claim the prize, upload proof, and track delivery.'
 export const HOMEOWNER_NEXT_HEADING = 'What happens next'
 

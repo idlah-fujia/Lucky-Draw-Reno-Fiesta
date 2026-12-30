@@ -217,6 +217,9 @@ test('submit, designer, one spin, then the same code shows the prize', async () 
   assert.match(designerResult.text, new RegExp(claimHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   assert.match(designerResult.html, /Claim your prize/)
   assert.match(designerResult.html, new RegExp(claimHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  assert.match(designerResult.text, /sign in with this email address and your phone number/)
+  assert.match(designerResult.html, /verification code/)
+  assert.doesNotMatch(`${homeResult.text}\n${homeResult.html}`, /verification code/i)
   assert.doesNotMatch(`${designerResult.text}\n${designerResult.html}`, /forms\.gle/)
 
   const again = await json(await app.request('/api/spin/lookup', {
