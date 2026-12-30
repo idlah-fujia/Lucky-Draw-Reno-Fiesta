@@ -255,7 +255,7 @@
     var spinHref = result.spinUrl || ((after ? '/virtual' : '/events') + '/spin?event=' + encodeURIComponent((result.event && result.event.slug) || '') + '&code=' + encodeURIComponent(result.code));
     document.getElementById('formCard').innerHTML =
       '<div class="done-card">' +
-      '<img class="done-otter" src="/img/otter-6.webp" alt="">' +
+      '<img class="done-otter" src="/img/otter-cta.svg" alt="">' +
       '<h2>Your spin code, ' + esc(result.firstName) + '</h2>' +
       '<div class="save-banner">Screenshot this page or write the code down before you leave.</div>' +
       '<div class="code-hero" data-testid="spin-code"><small>Spin code</small><b>' + esc(result.codeDisplay) + '</b></div>' +

@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#1B0F33">
+<meta name="theme-color" content="#2b165f">
 <meta name="robots" content="noindex">
 <title>Sure-Win Spin · Big screen</title>
-<link rel="icon" href="/img/rf-logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700;9..40,800;9..40,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/site.css?v=20261203fix1">
-<link rel="stylesheet" href="/css/idle.css?v=20261203fix1">
+<link rel="icon" href="/img/idlah-icon.png">
+<link rel="preload" href="/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/fonts.css?v=20261230brand">
+<link rel="stylesheet" href="/css/site.css?v=20261230brand">
+<link rel="stylesheet" href="/css/idle.css?v=20261230brand">
 <script>if (/[?&]code=/.test(location.search)) document.documentElement.classList.add('spin-prefilled')</script>
 </head>
 <body class="kiosk">
@@ -23,7 +23,7 @@
       <span class="top-help">Help · WhatsApp <a id="waLink" href="https://wa.me/6588949268" target="_blank" rel="noopener">8894 9268</a></span>
     </div>
     <div class="led-head">
-      <img class="led-logo" src="/img/rf-logo.png" alt="Reno Fiesta">
+      <img class="led-logo" src="/img/reno-fiesta-logo.png" alt="Reno Fiesta">
       <div class="kiosk-event" id="eventLabel">Sure-Win Spin<small id="eventHint">Enter the code from the homeowner’s phone</small></div>
     </div>
     <div class="led-play">
@@ -40,7 +40,7 @@
         <div class="wheel-slot">
           <div class="wheel-box">
             <div class="wheel-glow"></div>
-            <svg class="pointer" viewBox="0 0 54 64" aria-hidden="true"><path d="M27 62 L4 14 A25 25 0 1 1 50 14 Z" fill="#FFD23F" stroke="#fff" stroke-width="4" stroke-linejoin="round"></path><circle cx="27" cy="22" r="8" fill="#E90B01"></circle></svg>
+            <svg class="pointer" viewBox="0 0 54 64" aria-hidden="true"><path d="M27 62 L4 14 A25 25 0 1 1 50 14 Z" fill="#fdba74" stroke="#fff" stroke-width="4" stroke-linejoin="round"></path><circle cx="27" cy="22" r="8" fill="#f97316"></circle></svg>
             <div class="wheel" id="wheel"></div>
             <div class="lock" id="lock"><div><b>🔒</b>Enter a spin code to unlock</div></div>
             <button class="spin-btn hub-spin" id="spinBtn" type="button" disabled>Spin now</button>
@@ -57,7 +57,7 @@
 </div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="resTitle">
   <div class="res">
-    <img class="res-otter" src="/img/otter-6.webp" alt="" aria-hidden="true">
+    <img class="res-otter" src="/img/otter-home.svg" alt="" aria-hidden="true">
     <div class="won" id="resKicker">Congratulations</div>
     <h3 id="resTitle">—</h3>
     <span class="brand" id="resBrand"></span>
@@ -73,7 +73,7 @@
   <canvas id="rf-confetti"></canvas>
 
   <div class="top">
-    <img class="logo" src="/img/rf-logo.png" alt="Reno Fiesta">
+    <img class="logo" src="/img/reno-fiesta-logo.png" alt="Reno Fiesta">
     <div class="pill">One spin per code · <b>Every spin wins</b></div>
   </div>
 
@@ -95,11 +95,11 @@
 
   <div class="right">
     <div class="wheelbox">
-      <svg class="pointer" viewBox="0 0 40 48"><path d="M20 47 3 14A17 17 0 1 1 37 14Z" fill="#FFD23F" stroke="#fff" stroke-width="3"/><circle cx="20" cy="17" r="6" fill="#E90B01"/></svg>
+      <svg class="pointer" viewBox="0 0 40 48"><path d="M20 47 3 14A17 17 0 1 1 37 14Z" fill="#fdba74" stroke="#fff" stroke-width="3"/><circle cx="20" cy="17" r="6" fill="#f97316"/></svg>
       <svg class="wheel" id="rf-wheel" viewBox="-110 -110 220 220"></svg>
       <div class="hub">SURE<br>WIN</div>
       <div class="bubble">Ask your designer for a spin code!</div>
-      <img class="otter" src="/img/otter-6.webp" alt="">
+      <img class="otter" src="/img/otter-home.svg" alt="">
     </div>
   </div>
 
@@ -115,7 +115,7 @@
 </div>
 <script src="/js/net.js?v=20261126led7"></script>
 <script src="/js/wheel.js?v=20261126led7"></script>
-<script src="/js/kiosk.js?v=20261203exp1"></script>
-<script src="/js/idle.js?v=20261203fix1"></script>
+<script src="/js/kiosk.js?v=20261230brand"></script>
+<script src="/js/idle.js?v=20261230brand"></script>
 </body>
 </html>
