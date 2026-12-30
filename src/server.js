@@ -5,7 +5,7 @@ import { createApp, describeRuntime } from './app.js'
 import { openStore } from './storage/index.js'
 import { openFiles } from './files.js'
 import { createMailer } from './email.js'
-import { adminPassword, loadFileSecret } from './auth.js'
+import { adminPassword, loadFileSecret, loadSessionSecret } from './auth.js'
 import { BOOTSTRAP_EMAIL, ensureBootstrapAdmin } from './users.js'
 import { isSheetQuota } from './storage/sheets.js'
 import { sleep } from './sheetHeader.js'
@@ -26,12 +26,14 @@ if (retrySheet) void resumeSheet(store, adminEmail, password)
 const files = openFiles()
 await files.ready()
 const mailer = createMailer(dataDir)
+const fileSecret = loadFileSecret(dataDir)
 const app = createApp({
   store,
   files,
   mailer,
   adminPassword: password,
-  fileSecret: loadFileSecret(dataDir),
+  fileSecret,
+  sessionSecret: loadSessionSecret(fileSecret),
   allowForcePrize: process.env.ALLOW_FORCE_PRIZE === '1'
 })
 

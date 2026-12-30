@@ -1,7 +1,19 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import nodemailer from 'nodemailer'
 import { formatCode } from './codes.js'
+import { claimLinkSecret, claimUrl } from './claimLink.js'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+export const DEPOSIT_STEPS_FILENAME = 'sure-win-deposit-steps.jpg'
+export const DEPOSIT_STEPS_CID = 'sure-win-deposit-steps'
+export const DEPOSIT_STEPS_PATH = path.join(root, 'assets', 'email', DEPOSIT_STEPS_FILENAME)
+
+export const DESIGNER_CLAIM_LINE = 'Claim your prize at history.renofiesta.sg: sign in with this email address and your phone number, and we\'ll email you a verification code. Once the homeowner has placed the 5–10% renovation deposit, use the same link to upload proof and track delivery.'
+export const DESIGNER_CLAIM_FALLBACK = 'Once the homeowner has placed the 5–10% renovation deposit, contact IDLah on WhatsApp to claim the prize, upload proof, and track delivery.'
+export const HOMEOWNER_NEXT_HEADING = 'What happens next'
 
 export function fromAddress() {
   return process.env.EMAIL_FROM || 'IDLah Sure-Win <idlah.logistics@gmail.com>'
@@ -26,6 +38,24 @@ export function mailMode() {
   return 'log'
 }
 
+export function depositStepsAttachments() {
+  return [
+    {
+      filename: DEPOSIT_STEPS_FILENAME,
+      path: DEPOSIT_STEPS_PATH,
+      contentType: 'image/jpeg',
+      cid: DEPOSIT_STEPS_CID,
+      contentDisposition: 'inline'
+    },
+    {
+      filename: DEPOSIT_STEPS_FILENAME,
+      path: DEPOSIT_STEPS_PATH,
+      contentType: 'image/jpeg',
+      contentDisposition: 'attachment'
+    }
+  ]
+}
+
 function fetchWithTimeout(url, options, ms) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), ms)
@@ -39,6 +69,34 @@ async function deliver(message) {
   if (mode === 'gmail') return sendGmail(message)
 }
 
+async function attachmentBytes(item) {
+  if (item.content) return Buffer.isBuffer(item.content) ? item.content : Buffer.from(item.content)
+  if (!item.path) throw new Error(`Attachment ${item.filename || ''} has no content.`)
+  return fs.promises.readFile(item.path)
+}
+
+export async function resendPayload(message) {
+  const payload = {
+    from: fromAddress(),
+    to: [message.to],
+    subject: message.subject,
+    html: message.html,
+    text: message.text
+  }
+  if (message.attachments?.length) {
+    payload.attachments = await Promise.all(message.attachments.map(async (item) => {
+      const attachment = {
+        filename: item.filename,
+        content: (await attachmentBytes(item)).toString('base64'),
+        content_type: item.contentType || 'application/octet-stream'
+      }
+      if (item.cid) attachment.content_id = item.cid
+      return attachment
+    }))
+  }
+  return payload
+}
+
 async function sendResend(message) {
   const response = await fetchWithTimeout('https://api.resend.com/emails', {
     method: 'POST',
@@ -46,13 +104,7 @@ async function sendResend(message) {
       authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       'content-type': 'application/json'
     },
-    body: JSON.stringify({
-      from: fromAddress(),
-      to: [message.to],
-      subject: message.subject,
-      html: message.html,
-      text: message.text
-    })
+    body: JSON.stringify(await resendPayload(message))
   }, 10000)
   if (!response.ok) throw new Error((await response.text()).slice(0, 500) || `Resend HTTP ${response.status}`)
 }
@@ -75,7 +127,7 @@ function smtpTimedOut(error) {
   return /timeout|ETIMEDOUT|ESOCKET/i.test(text)
 }
 
-async function sendSmtp(message) {
+export function smtpPayload(message) {
   const mail = {
     from: fromAddress(),
     to: message.to,
@@ -83,27 +135,31 @@ async function sendSmtp(message) {
     text: message.text,
     html: message.html
   }
+  if (message.attachments?.length) mail.attachments = message.attachments
+  return mail
+}
+
+async function sendSmtp(message, sendMail) {
+  const mail = smtpPayload(message)
+  const deliverMail = sendMail || ((port, secure, payload) => smtpTransport(port, secure).sendMail(payload))
   try {
-    await smtpTransport(465, true).sendMail(mail)
+    await deliverMail(465, true, mail)
   } catch (primary) {
     if (smtpTimedOut(primary)) throw primary
     try {
-      await smtpTransport(587, false).sendMail(mail)
+      await deliverMail(587, false, mail)
     } catch (fallback) {
       throw new Error(`SMTP 465: ${primary.message}; SMTP 587: ${fallback.message}`)
     }
   }
 }
 
-function encodeRfc822(message) {
-  const from = fromAddress()
-  const lines = [
-    `From: ${from}`,
-    `To: ${message.to}`,
-    `Subject: ${message.subject}`,
-    'MIME-Version: 1.0',
-    'Content-Type: multipart/alternative; boundary="surewin"',
-    '',
+function foldBase64(buffer) {
+  return Buffer.from(buffer).toString('base64').replace(/.{1,76}/g, (line) => `${line}\r\n`).replace(/\r\n$/, '')
+}
+
+function alternativePart(message) {
+  return [
     '--surewin',
     'Content-Type: text/plain; charset=UTF-8',
     '',
@@ -112,9 +168,82 @@ function encodeRfc822(message) {
     'Content-Type: text/html; charset=UTF-8',
     '',
     message.html || '',
-    '--surewin--',
+    '--surewin--'
+  ]
+}
+
+export async function encodeRfc822(message) {
+  const from = fromAddress()
+  const attachments = message.attachments || []
+  if (!attachments.length) {
+    const lines = [
+      `From: ${from}`,
+      `To: ${message.to}`,
+      `Subject: ${message.subject}`,
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/alternative; boundary="surewin"',
+      '',
+      ...alternativePart(message),
+      ''
+    ]
+    return Buffer.from(lines.join('\r\n')).toString('base64url')
+  }
+
+  const inline = attachments.filter((item) => item.cid)
+  const files = attachments.filter((item) => !item.cid)
+  const lines = [
+    `From: ${from}`,
+    `To: ${message.to}`,
+    `Subject: ${message.subject}`,
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary="surewin-mixed"',
+    '',
+    '--surewin-mixed',
+    inline.length
+      ? 'Content-Type: multipart/related; boundary="surewin-related"'
+      : 'Content-Type: multipart/alternative; boundary="surewin"',
     ''
   ]
+
+  if (inline.length) {
+    lines.push(
+      '--surewin-related',
+      'Content-Type: multipart/alternative; boundary="surewin"',
+      '',
+      ...alternativePart(message),
+      ''
+    )
+    for (const item of inline) {
+      const bytes = await attachmentBytes(item)
+      lines.push(
+        '--surewin-related',
+        `Content-Type: ${item.contentType || 'application/octet-stream'}; name="${item.filename}"`,
+        'Content-Transfer-Encoding: base64',
+        `Content-ID: <${item.cid}>`,
+        `Content-Disposition: inline; filename="${item.filename}"`,
+        '',
+        foldBase64(bytes),
+        ''
+      )
+    }
+    lines.push('--surewin-related--', '')
+  } else {
+    lines.push(...alternativePart(message), '')
+  }
+
+  for (const item of files) {
+    const bytes = await attachmentBytes(item)
+    lines.push(
+      '--surewin-mixed',
+      `Content-Type: ${item.contentType || 'application/octet-stream'}; name="${item.filename}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${item.filename}"`,
+      '',
+      foldBase64(bytes),
+      ''
+    )
+  }
+  lines.push('--surewin-mixed--', '')
   return Buffer.from(lines.join('\r\n')).toString('base64url')
 }
 
@@ -139,13 +268,24 @@ async function sendGmail(message) {
       authorization: `Bearer ${tokenBody.access_token}`,
       'content-type': 'application/json'
     },
-    body: JSON.stringify({ raw: encodeRfc822(message) })
+    body: JSON.stringify({ raw: await encodeRfc822(message) })
   }, 10000)
   if (!response.ok) throw new Error((await response.text()).slice(0, 500) || `Gmail HTTP ${response.status}`)
 }
 
-export function createMailer(dir) {
+function summarizeAttachments(attachments) {
+  return (attachments || []).map((item) => ({
+    filename: item.filename || '',
+    contentType: item.contentType || '',
+    cid: item.cid || '',
+    contentDisposition: item.contentDisposition || (item.cid ? 'inline' : 'attachment')
+  }))
+}
+
+export function createMailer(dir, options = {}) {
   const file = path.join(dir, 'outbox.json')
+  const stubDeliver = typeof options.deliver === 'function' ? options.deliver : null
+  const stubSendMail = typeof options.sendMail === 'function' ? options.sendMail : null
   return {
     get mode() { return mailMode() },
     file,
@@ -157,15 +297,18 @@ export function createMailer(dir) {
         subject: message.subject,
         text: message.text,
         html: message.html,
-        status: mailMode() === 'log' ? 'logged' : 'failed',
+        attachments: summarizeAttachments(message.attachments),
+        status: (stubDeliver || stubSendMail || mailMode() !== 'log') ? 'failed' : 'logged',
         error: ''
       }
-      if (mailMode() !== 'log') {
+      if (stubDeliver || stubSendMail || mailMode() !== 'log') {
         try {
-          await deliver(message)
+          if (stubDeliver) await stubDeliver(message)
+          else if (stubSendMail) await sendSmtp(message, stubSendMail)
+          else await deliver(message)
           record.status = 'sent'
         } catch (error) {
-          if (mailMode() === 'smtp' && gmailApiConfigured()) {
+          if (!stubDeliver && !stubSendMail && mailMode() === 'smtp' && gmailApiConfigured()) {
             try {
               await sendGmail(message)
               record.status = 'sent'
@@ -253,10 +396,9 @@ export function codeEmail({ entry, spinUrl, whatsapp, mode }) {
   return { to: entry.homeowner_email, subject, text, html }
 }
 
-export function resultEmails({ entry, spinUrl, whatsapp }) {
+function resultSummary({ entry, spinUrl, whatsapp }) {
   const pretty = formatCode(entry.code)
-  const subject = `You won ${entry.prize_label} · Sure-Win Spin`
-  const summary = [
+  return [
     `Prize: ${entry.prize_label} (${entry.prize_brand})`,
     `Spin code: ${pretty}`,
     `Event: ${entry.event_name}${entry.event_edition ? ` (${entry.event_edition})` : ''}`,
@@ -268,8 +410,12 @@ export function resultEmails({ entry, spinUrl, whatsapp }) {
     'The prize is delivered to the interior designer. The designer passes it to the homeowner once the signed contract is confirmed. If the contract is cancelled, the prize must be returned to IDLah.',
     `Spin page: ${spinUrl}`,
     `Questions? WhatsApp https://wa.me/${whatsapp}`
-  ].join('\n')
-  const html = wrapHtml(`
+  ]
+}
+
+function resultHtml({ entry, spinUrl, whatsapp }) {
+  const pretty = formatCode(entry.code)
+  return `
     <p style="letter-spacing:.14em;text-transform:uppercase;font-weight:900;color:#E6246E;font-size:13px;margin:0">Congratulations</p>
     <h1 style="font-size:28px;margin:8px 0 12px">You won ${escapeHtml(entry.prize_label)}</h1>
     <p><b>Spin code.</b> ${escapeHtml(pretty)}</p>
@@ -280,17 +426,100 @@ export function resultEmails({ entry, spinUrl, whatsapp }) {
     <b>ID company.</b> ${escapeHtml(entry.id_company)}</p>
     <p>The prize is delivered to the interior designer, and handed to the homeowner once the signed contract is confirmed. If the contract is cancelled, the prize must be returned to IDLah.</p>
     <p><a href="${escapeHtml(spinUrl)}">Spin page</a> · <a href="https://wa.me/${whatsapp}">WhatsApp us</a></p>
-  `)
-  const recipients = [entry.homeowner_email]
-  if (entry.designer_email && entry.designer_email !== entry.homeowner_email) {
-    recipients.push(entry.designer_email)
-  }
-  return recipients.map((to) => ({ to, subject, text: summary, html }))
+  `
 }
 
-function wrapHtml(inner) {
+function depositStepsHtml() {
+  return `
+    <p style="margin:20px 0 0"><img src="cid:${DEPOSIT_STEPS_CID}" alt="A sure-win spin that turns into a deposit" width="664" style="display:block;width:100%;max-width:664px;height:auto;border:0"></p>
+  `
+}
+
+function homeownerNextText() {
+  return [
+    HOMEOWNER_NEXT_HEADING,
+    '1. Place the 5–10% renovation deposit with your ID firm.',
+    '2. Let your interior designer (ID) know once it is paid, so they can submit the claim.',
+    '3. The prize is released after IDLah verifies the claim.',
+    '',
+    'Please update your ID once the deposit is paid.'
+  ]
+}
+
+function homeownerNextHtml() {
+  return `
+    <h2 style="font-size:18px;margin:20px 0 8px">${HOMEOWNER_NEXT_HEADING}</h2>
+    <ol style="margin:0 0 12px;padding-left:20px">
+      <li>Place the 5–10% renovation deposit with your ID firm.</li>
+      <li>Let your interior designer (ID) know once it is paid, so they can submit the claim.</li>
+      <li>The prize is released after IDLah verifies the claim.</li>
+    </ol>
+    <p>Please update your ID once the deposit is paid.</p>
+  `
+}
+
+function designerClaimText(url, whatsapp) {
+  if (url) return [DESIGNER_CLAIM_LINE, url]
+  return [DESIGNER_CLAIM_FALLBACK, `WhatsApp https://wa.me/${whatsapp}`]
+}
+
+function designerClaimHtml(url, whatsapp) {
+  if (!url) {
+    return `
+    <p>${DESIGNER_CLAIM_FALLBACK}</p>
+    <p><a href="https://wa.me/${escapeHtml(whatsapp)}">WhatsApp us</a></p>
+  `
+  }
+  const href = escapeHtml(url)
+  return `
+    <p>${DESIGNER_CLAIM_LINE}</p>
+    <p style="margin:16px 0"><a href="${href}" style="display:inline-block;background:#E90B01;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:999px">Claim your prize</a></p>
+    <p><a href="${href}">${href}</a></p>
+  `
+}
+
+function designerClaimLink(entry, env) {
+  if (!claimLinkSecret(env)) {
+    console.warn('CLAIM_LINK_SECRET is not set. Designer result emails omit the claim link and point to WhatsApp instead.')
+    return ''
+  }
+  try {
+    return claimUrl(entry.code, env)
+  } catch {
+    console.warn('Could not build a claim link. Designer result emails omit the claim link and point to WhatsApp instead.')
+    return ''
+  }
+}
+
+export function resultEmails({ entry, spinUrl, whatsapp, env = process.env }) {
+  const subject = `You won ${entry.prize_label} · Sure-Win Spin`
+  const summary = resultSummary({ entry, spinUrl, whatsapp })
+  const html = resultHtml({ entry, spinUrl, whatsapp })
+  const attachments = depositStepsAttachments()
+  const homeowner = {
+    to: entry.homeowner_email,
+    subject,
+    text: [...summary, '', ...homeownerNextText()].join('\n'),
+    html: wrapHtml(`${html}${homeownerNextHtml()}${depositStepsHtml()}`, 720),
+    attachments
+  }
+  const messages = [homeowner]
+  if (entry.designer_email && entry.designer_email !== entry.homeowner_email) {
+    const url = designerClaimLink(entry, env)
+    messages.push({
+      to: entry.designer_email,
+      subject,
+      text: [...summary, '', ...designerClaimText(url, whatsapp)].join('\n'),
+      html: wrapHtml(`${html}${designerClaimHtml(url, whatsapp)}${depositStepsHtml()}`, 720),
+      attachments
+    })
+  }
+  return messages
+}
+
+function wrapHtml(inner, maxWidth = 560) {
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#FFF8F1;font-family:'DM Sans',Arial,sans-serif;color:#1B1714">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:20px;padding:28px;border:1px solid rgba(27,23,20,.12)">
+  <div style="max-width:${maxWidth}px;margin:0 auto;background:#fff;border-radius:20px;padding:28px;border:1px solid rgba(27,23,20,.12)">
     <div style="font-weight:900;letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:#E90B01">Sure-Win Spin · IDLah</div>
     ${inner}
   </div></body></html>`

@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Hono } from 'hono'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { getConnInfo } from '@hono/node-server/conninfo'
 import QRCode from 'qrcode'
-import { HttpError, rateLimit, requestBaseUrl, todaySGT } from './http.js'
+import { HttpError, clientIp, rateLimit, requestBaseUrl, todaySGT } from './http.js'
+import { ROBOTS_TXT, applySecurityHeaders, csrfAllowed } from './security.js'
 import { findEvent, getConfig, publicEvent } from './config.js'
 import { eventMode, modeFromMount, modeFromPath, prefixFor, siteMode } from './mode.js'
 import { assertEventOpen, eventExpired, eventRange, mergeEvents, normalizeStoredEvent, renocodeCode, slugifyEventName } from './events.js'
@@ -16,17 +16,26 @@ import { oddsTable, pickPrize, prizeMap, soldOutIds } from './prizes.js'
 import { attachSoldOut, createEntry, firstName, kioskView, reviewEntry, saveDesigner, spinEntry, verifySpinCode } from './entries.js'
 import { MAX_PROOF_BYTES, cleanText, emailAddress, eventDate, homeownerPhone, designerPhone, isUuid, requireYes, safeFilename, sniffProof } from './validate.js'
 import { codeEmail, mailMode, resultEmails } from './email.js'
-import { adminCookieHeader, readSession, sessionToken } from './auth.js'
+import { adminCookieHeader, readSession, sessionMatchesUser, sessionSecrets, sessionToken } from './auth.js'
 import { assertUserChange, hashPassword, normalizeEmail, publicUser, verifyPassword } from './users.js'
 import { toCsv, versionLabel } from './schema.js'
 import { versionRoots } from './hosts.js'
 import { isSheetQuota } from './storage/sheets.js'
 import { GLOBAL_EVENT, QR_LIMITS, clampSize, envKioskQr, normalizeSaved, parsePosition, resolveKioskQr } from './kioskQr.js'
-import { UNAVAILABLE_MESSAGE, checkAfterEventAttendance, messageForReason, renocodeStatus } from './renocode.js'
+import { UNAVAILABLE_MESSAGE, checkAfterEventAttendance, messageForReason } from './renocode.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const publicDir = path.join(root, 'public')
 const CREATE_EVENT_LABEL = 'Create Event'
+const ENTRY_IP_LIMIT = 80
+const ENTRY_GLOBAL_LIMIT = 600
+const SPIN_IP_LIMIT = 240
+const SPIN_GLOBAL_LIMIT = 2000
+const PUBLIC_WINDOW_MS = 10 * 60 * 1000
+const LOGIN_IP_LIMIT = 8
+const LOGIN_EMAIL_LIMIT = 10
+const LOGIN_GLOBAL_LIMIT = 60
+const LOGIN_WINDOW_MS = 15 * 60 * 1000
 
 function readPage(name) {
   return fs.readFileSync(path.join(publicDir, name), 'utf8')
@@ -34,6 +43,8 @@ function readPage(name) {
 
 export function createApp(deps) {
   const { store, files, mailer, adminPassword, fileSecret, allowForcePrize = false } = deps
+  const sessionSecret = deps.sessionSecret || fileSecret
+  const sessionKeys = sessionSecrets(sessionSecret, fileSecret)
   const checkAttendance = deps.checkAttendance || checkAfterEventAttendance
   const configOf = deps.getConfig || getConfig
   const fallbackMode = () => deps.siteMode || siteMode()
@@ -128,15 +139,28 @@ export function createApp(deps) {
   const app = new Hono()
 
   app.onError((err, c) => {
+    applySecurityHeaders(c)
     if (isSheetQuota(err)) {
       return c.json({ error: 'Google Sheet is busy, try again in a few seconds.' }, 503)
     }
-    if (err instanceof HttpError || err.status) {
+    if (err instanceof HttpError) {
       return c.json({ error: err.message }, err.status || 400)
     }
-    console.error(err)
-    const message = String(err?.message || '').replace(/\s+/g, ' ').trim().slice(0, 240)
-    return c.json({ error: message || 'Something went wrong. Please try again.' }, 500)
+    console.error(safeErrorLog(err))
+    return c.json({ error: 'Something went wrong. Please try again.' }, 500)
+  })
+
+  app.use('*', async (c, next) => {
+    try {
+      await next()
+    } finally {
+      applySecurityHeaders(c)
+    }
+  })
+
+  app.use('*', async (c, next) => {
+    if (!csrfAllowed(c)) throw new HttpError(403, 'This request was blocked.')
+    await next()
   })
 
   app.use('/api/*', async (c, next) => {
@@ -144,15 +168,12 @@ export function createApp(deps) {
     c.header('Cache-Control', 'no-store')
   })
 
-  app.get('/api/health', (c) => c.json({
-    ok: true,
-    time: new Date().toISOString(),
-    storage: store.mode,
-    siteMode: fallbackMode(),
-    email: mailer.mode,
-    files: files.mode,
-    renocode: renocodeStatus()
-  }))
+  app.get('/robots.txt', (c) => {
+    c.header('Content-Type', 'text/plain; charset=utf-8')
+    return c.body(ROBOTS_TXT)
+  })
+
+  app.get('/api/health', (c) => c.json({ ok: true }))
 
   app.get('/api/bootstrap', async (c) => {
     const config = await liveConfig()
@@ -201,6 +222,7 @@ export function createApp(deps) {
   })
 
   app.post('/api/entries', async (c) => {
+    limitPublic(c, 'entries', ENTRY_IP_LIMIT, ENTRY_GLOBAL_LIMIT)
     const length = Number(c.req.header('content-length') || 0)
     if (length > MAX_PROOF_BYTES + 1024 * 256) {
       throw new HttpError(413, 'That file is over 10 MB. Take a smaller photo or a PDF.')
@@ -353,6 +375,7 @@ export function createApp(deps) {
   })
 
   app.post('/api/spin/lookup', async (c) => {
+    limitPublic(c, 'spin', SPIN_IP_LIMIT, SPIN_GLOBAL_LIMIT)
     const body = await c.req.json().catch(() => ({}))
     const parsed = parseCode(body.code)
     if (parsed.error) throw new HttpError(400, parsed.error)
@@ -362,6 +385,7 @@ export function createApp(deps) {
   })
 
   app.post('/api/spin/designer', async (c) => {
+    limitPublic(c, 'spin', SPIN_IP_LIMIT, SPIN_GLOBAL_LIMIT)
     const body = await c.req.json().catch(() => ({}))
     const parsed = parseCode(body.code)
     if (parsed.error) throw new HttpError(400, parsed.error)
@@ -378,6 +402,7 @@ export function createApp(deps) {
   })
 
   app.post('/api/spin/go', async (c) => {
+    limitPublic(c, 'spin', SPIN_IP_LIMIT, SPIN_GLOBAL_LIMIT)
     const body = await c.req.json().catch(() => ({}))
     const parsed = parseCode(body.code)
     if (parsed.error) throw new HttpError(400, parsed.error)
@@ -448,7 +473,7 @@ export function createApp(deps) {
     if (!isUuid(id) || !validProofSig(id, c.req.param('sig'), fileSecret)) {
       throw new HttpError(404, 'That file link does not work.')
     }
-    const session = readSession(c, fileSecret)
+    const session = readSession(c, sessionKeys)
     const accept = c.req.header('accept') || ''
     const wantsPage = accept.includes('text/html')
     if (!session) {
@@ -457,7 +482,7 @@ export function createApp(deps) {
     }
     const users = await store.readUsers()
     const user = users.find((item) => item.id === session.userId)
-    if (!user) {
+    if (!user || !sessionMatchesUser(session, user)) {
       if (wantsPage) return c.redirect('/admin', 302)
       throw new HttpError(401, 'Sign in again.')
     }
@@ -466,18 +491,21 @@ export function createApp(deps) {
   })
 
   app.post('/api/admin/login', async (c) => {
-    const ip = remoteIp(c)
-    if (!rateLimit(`login:${ip}`, 8, 15 * 60 * 1000)) {
+    const ip = clientIp(c)
+    if (!rateLimit(`login:${ip}`, LOGIN_IP_LIMIT, LOGIN_WINDOW_MS) || !rateLimit('login:global', LOGIN_GLOBAL_LIMIT, LOGIN_WINDOW_MS)) {
       throw new HttpError(429, 'Too many tries. Wait a few minutes.')
     }
     const body = await c.req.json().catch(() => ({}))
     const email = normalizeEmail(body.email)
+    if (!rateLimit(`login-email:${email || 'missing'}`, LOGIN_EMAIL_LIMIT, LOGIN_WINDOW_MS)) {
+      throw new HttpError(429, 'Too many tries. Wait a few minutes.')
+    }
     const users = await store.readUsers()
     const user = users.find((item) => item.email === email)
     const ok = user ? await verifyPassword(body.password || '', user.password_hash) : false
     if (!ok) throw new HttpError(401, 'That email or password is not right.')
     const secure = requestBaseUrl(c).startsWith('https://')
-    c.header('Set-Cookie', adminCookieHeader(sessionToken(user.id, fileSecret), { secure }))
+    c.header('Set-Cookie', adminCookieHeader(sessionToken(user.id, sessionSecret, Date.now(), user.password_hash), { secure }))
     return c.json({
       ok: true,
       ...publicUser(user),
@@ -496,11 +524,11 @@ export function createApp(deps) {
   app.use('*', async (c, next) => {
     const pathName = c.req.path
     if (pathName.startsWith('/api/admin/') && pathName !== '/api/admin/login') {
-      const session = readSession(c, fileSecret)
+      const session = readSession(c, sessionKeys)
       if (!session) throw new HttpError(401, 'Sign in again.')
       const users = await store.readUsers()
       const user = users.find((item) => item.id === session.userId)
-      if (!user) throw new HttpError(401, 'Sign in again.')
+      if (!user || !sessionMatchesUser(session, user)) throw new HttpError(401, 'Sign in again.')
       c.set('staff', user)
     }
     await next()
@@ -920,26 +948,27 @@ async function qrPng(c, url, filename, color = { dark: '#000000', light: '#FFFFF
   return c.body(png)
 }
 
-function remoteIp(c) {
-  if (process.env.TRUST_PROXY === '1') {
-    const forwarded = c.req.header('x-forwarded-for')
-    if (forwarded) return forwarded.split(',')[0].trim()
-  }
-  try {
-    return getConnInfo(c).remote.address || 'local'
-  } catch {
-    return 'local'
-  }
-}
-
 function isLoopback(ip) {
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1'
 }
 
 function mayForcePrize(c) {
-  const ip = remoteIp(c)
+  const ip = clientIp(c)
   if (ip === 'local') return true
   return isLoopback(ip)
+}
+
+function limitPublic(c, name, ipLimit, globalLimit) {
+  const ip = clientIp(c)
+  if (!rateLimit(`${name}:${ip}`, ipLimit, PUBLIC_WINDOW_MS) || !rateLimit(`${name}:global`, globalLimit, PUBLIC_WINDOW_MS)) {
+    throw new HttpError(429, 'Too many requests. Wait a few minutes.')
+  }
+}
+
+function safeErrorLog(err) {
+  const name = err && err.name ? String(err.name) : 'Error'
+  const code = err && err.code ? String(err.code) : ''
+  return code ? `${name} ${code}` : name
 }
 
 async function freshLinks(entries, c, secret) {

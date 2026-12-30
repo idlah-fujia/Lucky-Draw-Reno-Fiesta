@@ -9,11 +9,13 @@ import { eventFromCells, eventNeedsDateBackfill, eventSheetColumns, formatEventR
 import { getConfig } from '../src/config.js'
 import { LocalStore } from '../src/storage/local.js'
 import { LocalFiles } from '../src/files.js'
-import { todaySGT } from '../src/http.js'
+import { resetRateLimits, todaySGT } from '../src/http.js'
 import { formatCode } from '../src/codes.js'
 import { normalizePhone } from '../src/validate.js'
-import { NOT_ATTENDED_MESSAGE, NO_CHECKIN_MESSAGE, UNAVAILABLE_MESSAGE, renocodeStatus } from '../src/renocode.js'
+import { NOT_ATTENDED_MESSAGE, NO_CHECKIN_MESSAGE, UNAVAILABLE_MESSAGE } from '../src/renocode.js'
 import { envKioskQr } from '../src/kioskQr.js'
+import { claimToken, validClaimToken } from '../src/claimLink.js'
+import { CLAIM_LINK_TEST_SECRET } from './claimLink.fixture.js'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -50,6 +52,8 @@ function mailer() {
 }
 
 async function build(options = {}) {
+  if (!process.env.CLAIM_LINK_SECRET) process.env.CLAIM_LINK_SECRET = CLAIM_LINK_TEST_SECRET
+  resetRateLimits()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spin-'))
   const store = new LocalStore(dir)
   await store.ready()
@@ -199,6 +203,24 @@ test('submit, designer, one spin, then the same code shows the prize', async () 
   assert.equal(sent.records.filter((record) => record.to === 'alicia@studio.example').length, 1)
   assert.equal(sent.records.filter((record) => record.to === 'mei@example.com').length, 2)
   assert.equal(sent.records.some((record) => /delivery address/i.test(record.text + record.html)), false)
+  const homeResult = sent.records.find((record) => record.to === 'mei@example.com' && /^You won /.test(record.subject))
+  const designerResult = sent.records.find((record) => record.to === 'alicia@studio.example')
+  assert.equal((homeResult.attachments || []).some((item) => item.filename === 'sure-win-deposit-steps.jpg' && item.contentDisposition === 'attachment'), true)
+  assert.equal((designerResult.attachments || []).some((item) => item.filename === 'sure-win-deposit-steps.jpg' && item.contentDisposition === 'attachment'), true)
+  assert.match(homeResult.text, /What happens next/)
+  assert.match(homeResult.html, /What happens next/)
+  assert.doesNotMatch(`${homeResult.text}\n${homeResult.html}`, /forms\.gle/)
+  assert.doesNotMatch(`${homeResult.text}\n${homeResult.html}`, /\/claim\//)
+  const claimTokenValue = claimToken(created.body.code, CLAIM_LINK_TEST_SECRET)
+  const claimHref = `https://history.renofiesta.sg/claim/${claimTokenValue}`
+  assert.equal(validClaimToken(claimTokenValue, CLAIM_LINK_TEST_SECRET), true)
+  assert.match(designerResult.text, new RegExp(claimHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  assert.match(designerResult.html, /Claim your prize/)
+  assert.match(designerResult.html, new RegExp(claimHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  assert.match(designerResult.text, /sign in with this email address and your phone number/)
+  assert.match(designerResult.html, /verification code/)
+  assert.doesNotMatch(`${homeResult.text}\n${homeResult.html}`, /verification code/i)
+  assert.doesNotMatch(`${designerResult.text}\n${designerResult.html}`, /forms\.gle/)
 
   const again = await json(await app.request('/api/spin/lookup', {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -961,7 +983,7 @@ test('after-event spins check Renocode attendance and on-site spins do not', asy
     }
   })
   const health = await json(await app.request('/api/health'))
-  assert.equal(health.body.renocode, renocodeStatus())
+  assert.deepEqual(health.body, { ok: true })
   const login = await app.request('/api/admin/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

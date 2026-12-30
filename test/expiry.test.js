@@ -7,7 +7,7 @@ import { createApp } from '../src/app.js'
 import { addCalendarMonths, eventExpired, eventExpiryDate, EVENT_CLOSED_MESSAGE } from '../src/events.js'
 import { LocalStore } from '../src/storage/local.js'
 import { LocalFiles } from '../src/files.js'
-import { todaySGT } from '../src/http.js'
+import { resetRateLimits, todaySGT } from '../src/http.js'
 
 test('expiry is the end date plus two calendar months, including month ends', () => {
   assert.equal(addCalendarMonths('2026-12-31', 2), '2027-02-28')
@@ -27,6 +27,7 @@ test('expiry is the end date plus two calendar months, including month ends', ()
 })
 
 test('an expired event is hidden from the public form and rejected on entry and spin', async () => {
+  resetRateLimits()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spin-exp-'))
   const store = new LocalStore(dir)
   await store.ready()
