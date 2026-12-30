@@ -200,6 +200,13 @@ test('submit, designer, one spin, then the same code shows the prize', async () 
   assert.equal(sent.records.filter((record) => record.to === 'alicia@studio.example').length, 1)
   assert.equal(sent.records.filter((record) => record.to === 'mei@example.com').length, 2)
   assert.equal(sent.records.some((record) => /delivery address/i.test(record.text + record.html)), false)
+  const homeResult = sent.records.find((record) => record.to === 'mei@example.com' && /^You won /.test(record.subject))
+  const designerResult = sent.records.find((record) => record.to === 'alicia@studio.example')
+  assert.equal((homeResult.attachments || []).some((item) => item.filename === 'sure-win-deposit-steps.jpg' && item.contentDisposition === 'attachment'), true)
+  assert.equal((designerResult.attachments || []).some((item) => item.filename === 'sure-win-deposit-steps.jpg' && item.contentDisposition === 'attachment'), true)
+  assert.doesNotMatch(`${homeResult.text}\n${homeResult.html}`, /forms\.gle/)
+  assert.match(designerResult.text, /https:\/\/forms\.gle\/sRt3hiU156JFMqfT9/)
+  assert.match(designerResult.html, /https:\/\/forms\.gle\/sRt3hiU156JFMqfT9/)
 
   const again = await json(await app.request('/api/spin/lookup', {
     method: 'POST', headers: { 'content-type': 'application/json' },

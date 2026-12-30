@@ -135,7 +135,7 @@ Set both on the Render service if you want a restart to keep a size when Sheets 
 
 ## Email
 
-Signup emails the homeowner the code and the big-screen link. After the spin, the homeowner and the designer both get the prize and a short summary (names, numbers, company, address, code). A failed email never blocks the signup or the spin.
+Signup emails the homeowner the code and the big-screen link. After the spin, the homeowner and the designer both get the prize and a short summary (names, numbers, company, address, code), plus the attached deposit-steps graphic. The designer email also includes the form to submit after the deal is finally confirmed and the down payment has been made. The homeowner email does not include that form. A failed email never blocks the signup or the spin.
 
 The default sender is `IDLah Sure-Win <idlah.logistics@gmail.com>`. Change it with `EMAIL_FROM`. The first configured transport is used:
 
