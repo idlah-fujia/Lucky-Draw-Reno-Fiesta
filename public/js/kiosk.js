@@ -162,7 +162,7 @@
   function confetti() {
     var c = document.createElement('div');
     c.className = 'confetti';
-    var cols = ['#FFD23F', '#FF7A1A', '#E6246E', '#8B2BE2', '#19B36B', '#fff'];
+    var cols = ['#fdba74', '#f97316', '#5b21b6', '#3b1b75', '#049f6c', '#fff'];
     for (var i = 0; i < 90; i++) {
       var p = document.createElement('i');
       p.style.left = Math.random() * 100 + 'vw';
@@ -417,7 +417,7 @@
     note.textContent = 'One spin per code. Every spin wins.';
     var who = view.designer ? esc(view.designer.name) + ' · ' + esc(view.designer.company) : '';
     panel.innerHTML =
-      '<div class="ready-copy" data-testid="wheel-unlocked"><img class="done-otter" src="/img/otter-6.webp" alt="">' +
+      '<div class="ready-copy" data-testid="wheel-unlocked"><img class="done-otter" src="/img/otter-cta.svg" alt="">' +
       '<div class="verified"><div>Wheel unlocked for <b>' + esc(view.firstName) + '</b>' +
       (who ? '<br>' + who : '') + '</div></div>' +
       '<div class="kiosk-title" style="margin-top:16px">Press Spin now</div>' +

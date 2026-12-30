@@ -416,16 +416,16 @@ function resultSummary({ entry, spinUrl, whatsapp }) {
 function resultHtml({ entry, spinUrl, whatsapp }) {
   const pretty = formatCode(entry.code)
   return `
-    <p style="letter-spacing:.14em;text-transform:uppercase;font-weight:900;color:#E6246E;font-size:13px;margin:0">Congratulations</p>
-    <h1 style="font-size:28px;margin:8px 0 12px">You won ${escapeHtml(entry.prize_label)}</h1>
-    <p><b>Spin code.</b> ${escapeHtml(pretty)}</p>
-    <p><b>Event.</b> ${escapeHtml(entry.event_name)}${entry.event_edition ? ` (${escapeHtml(entry.event_edition)})` : ''}<br>
-    <b>Date attended.</b> ${escapeHtml(entry.event_date)}</p>
-    <p><b>Homeowner.</b> ${escapeHtml(entry.homeowner_name)} · ${escapeHtml(entry.homeowner_phone)} · ${escapeHtml(entry.homeowner_email)}</p>
-    <p><b>Interior designer.</b> ${escapeHtml(entry.designer_name)} · ${escapeHtml(entry.designer_phone)} · ${escapeHtml(entry.designer_email)}<br>
-    <b>ID company.</b> ${escapeHtml(entry.id_company)}</p>
-    <p>The prize is delivered to the interior designer, and handed to the homeowner once the signed contract is confirmed. If the contract is cancelled, the prize must be returned to IDLah.</p>
-    <p><a href="${escapeHtml(spinUrl)}">Spin page</a> · <a href="https://wa.me/${whatsapp}">WhatsApp us</a></p>
+    <p style="letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:#f97316;font-size:13px;margin:0;font-family:Inter,Arial,Helvetica,sans-serif">Congratulations</p>
+    <h1 style="font-size:28px;margin:8px 0 12px;color:#2b165f;font-weight:700;line-height:1.15;font-family:Inter,Arial,Helvetica,sans-serif">You won ${escapeHtml(entry.prize_label)}</h1>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif"><b style="color:#2b165f">Spin code.</b> ${escapeHtml(pretty)}</p>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif"><b style="color:#2b165f">Event.</b> ${escapeHtml(entry.event_name)}${entry.event_edition ? ` (${escapeHtml(entry.event_edition)})` : ''}<br>
+    <b style="color:#2b165f">Date attended.</b> ${escapeHtml(entry.event_date)}</p>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif"><b style="color:#2b165f">Homeowner.</b> ${escapeHtml(entry.homeowner_name)} · ${escapeHtml(entry.homeowner_phone)} · ${escapeHtml(entry.homeowner_email)}</p>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif"><b style="color:#2b165f">Interior designer.</b> ${escapeHtml(entry.designer_name)} · ${escapeHtml(entry.designer_phone)} · ${escapeHtml(entry.designer_email)}<br>
+    <b style="color:#2b165f">ID company.</b> ${escapeHtml(entry.id_company)}</p>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif">The prize is delivered to the interior designer, and handed to the homeowner once the signed contract is confirmed. If the contract is cancelled, the prize must be returned to IDLah.</p>
+    <p style="font-family:Inter,Arial,Helvetica,sans-serif"><a href="${escapeHtml(spinUrl)}" style="color:#5b21b6">Spin page</a> · <a href="https://wa.me/${whatsapp}" style="color:#5b21b6">WhatsApp us</a></p>
   `
 }
 
@@ -448,13 +448,13 @@ function homeownerNextText() {
 
 function homeownerNextHtml() {
   return `
-    <h2 style="font-size:18px;margin:20px 0 8px">${HOMEOWNER_NEXT_HEADING}</h2>
-    <ol style="margin:0 0 12px;padding-left:20px">
+    <h2 style="font-size:18px;margin:20px 0 8px;color:#2b165f;font-weight:700;font-family:Inter,Arial,Helvetica,sans-serif">${HOMEOWNER_NEXT_HEADING}</h2>
+    <ol style="margin:0 0 12px;padding-left:20px;color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif">
       <li>Place the 5–10% renovation deposit with your ID firm.</li>
       <li>Let your interior designer (ID) know once it is paid, so they can submit the claim.</li>
       <li>The prize is released after IDLah verifies the claim.</li>
     </ol>
-    <p>Please update your ID once the deposit is paid.</p>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif">Please update your ID once the deposit is paid.</p>
   `
 }
 
@@ -466,15 +466,21 @@ function designerClaimText(url, whatsapp) {
 function designerClaimHtml(url, whatsapp) {
   if (!url) {
     return `
-    <p>${DESIGNER_CLAIM_FALLBACK}</p>
-    <p><a href="https://wa.me/${escapeHtml(whatsapp)}">WhatsApp us</a></p>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif">${DESIGNER_CLAIM_FALLBACK}</p>
+    <p style="font-family:Inter,Arial,Helvetica,sans-serif"><a href="https://wa.me/${escapeHtml(whatsapp)}" style="color:#5b21b6">WhatsApp us</a></p>
   `
   }
   const href = escapeHtml(url)
   return `
-    <p>${DESIGNER_CLAIM_LINE}</p>
-    <p style="margin:16px 0"><a href="${href}" style="display:inline-block;background:#E90B01;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:999px">Claim your prize</a></p>
-    <p><a href="${href}">${href}</a></p>
+    <p style="color:#4b4569;font-family:Inter,Arial,Helvetica,sans-serif">${DESIGNER_CLAIM_LINE}</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0">
+      <tr>
+        <td bgcolor="#f97316" style="background:#f97316;border-radius:100px">
+          <a href="${href}" style="display:inline-block;background:#f97316;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 28px;border-radius:100px;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px">Claim your prize</a>
+        </td>
+      </tr>
+    </table>
+    <p style="font-family:Inter,Arial,Helvetica,sans-serif"><a href="${href}" style="color:#5b21b6">${href}</a></p>
   `
 }
 
@@ -518,11 +524,23 @@ export function resultEmails({ entry, spinUrl, whatsapp, env = process.env }) {
 }
 
 function wrapHtml(inner, maxWidth = 560) {
-  return `<!doctype html><html><body style="margin:0;padding:24px;background:#FFF8F1;font-family:'DM Sans',Arial,sans-serif;color:#1B1714">
-  <div style="max-width:${maxWidth}px;margin:0 auto;background:#fff;border-radius:20px;padding:28px;border:1px solid rgba(27,23,20,.12)">
-    <div style="font-weight:900;letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:#E90B01">Sure-Win Spin · IDLah</div>
-    ${inner}
-  </div></body></html>`
+  return `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f3ff;font-family:Inter,Arial,Helvetica,sans-serif;color:#4b4569">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f5f3ff">
+    <tr>
+      <td align="center">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${maxWidth}" style="max-width:${maxWidth}px;width:100%;background:#ffffff;border:1px solid #ece8f8;border-radius:16px">
+          <tr>
+            <td style="padding:28px;font-family:Inter,Arial,Helvetica,sans-serif;color:#4b4569">
+              <img src="https://win.renofiesta.sg/img/reno-fiesta-logo.png" alt="Reno Fiesta" width="148" height="77" style="display:block;border:0;width:148px;height:auto;margin:0 0 16px">
+              <div style="font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-size:12px;color:#f97316;font-family:Inter,Arial,Helvetica,sans-serif">Sure-Win Spin · IDLah</div>
+              ${inner}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  </body></html>`
 }
 
 function escapeHtml(value) {

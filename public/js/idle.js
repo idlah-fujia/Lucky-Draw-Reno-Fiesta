@@ -17,8 +17,8 @@
   ];
   var TICKER = ['iPhone 18 Pro Max', 'iPhone Duo', 'Dyson Supersonic', 'Car vacuum', 'IKEA gift cards', 'FairPrice vouchers', 'Grab vouchers', 'Every spin wins!'];
   var SEGS = [
-    ['$40', '#5B1E8C'], ['Grab', '#E6246E'], ['$100', '#FF7A1A'], ['IKEA', '#7B3FC4'], ['$60', '#E6246E'], ['Dyson', '#2A1150'],
-    ['$80', '#FF7A1A'], ['FairPrice', '#5B1E8C'], ['$200', '#E6246E'], ['Grab', '#FF7A1A'], ['iPhone', '#C99700'], ['$40', '#7B3FC4']
+    ['$40', '#5b21b6'], ['Grab', '#3b1b75'], ['$100', '#f97316'], ['IKEA', '#5b21b6'], ['$60', '#3b1b75'], ['Dyson', '#2b165f'],
+    ['$80', '#f97316'], ['FairPrice', '#5b21b6'], ['$200', '#3b1b75'], ['Grab', '#f97316'], ['iPhone', '#f97316'], ['$40', '#5b21b6']
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -26,7 +26,7 @@
   var n = SEGS.length;
   var slice = 2 * Math.PI / n;
   var R = 100;
-  var svg = '<circle r="108" fill="#2A1150"/><circle r="104" fill="none" stroke="#FFD23F" stroke-width="3"/>';
+  var svg = '<circle r="108" fill="#2b165f"/><circle r="104" fill="none" stroke="#fdba74" stroke-width="3"/>';
   SEGS.forEach(function (seg, i) {
     var label = seg[0];
     var col = seg[1];
@@ -36,11 +36,11 @@
     var mid = (a0 + a1) / 2 * 180 / Math.PI;
     var size = label.length > 6 ? 10 : label.length > 4 ? 12 : 15;
     svg += '<path d="M0 0L' + p(a0) + 'A' + R + ' ' + R + ' 0 0 1 ' + p(a1) + 'Z" fill="' + col + '" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>';
-    svg += '<text transform="rotate(' + mid + ') translate(66 0)" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="DM Sans" font-weight="900" font-size="' + size + '">' + label + '</text>';
+    svg += '<text transform="rotate(' + mid + ') translate(66 0)" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="' + size + '">' + label + '</text>';
   });
   svg += '<g class="bulbs">' + Array.from({ length: 24 }, function (_, i) {
     var t = i / 24 * 2 * Math.PI;
-    return '<circle cx="' + (106 * Math.cos(t)).toFixed(2) + '" cy="' + (106 * Math.sin(t)).toFixed(2) + '" r="2.6" fill="#FFD23F"/>';
+    return '<circle cx="' + (106 * Math.cos(t)).toFixed(2) + '" cy="' + (106 * Math.sin(t)).toFixed(2) + '" r="2.6" fill="#fdba74"/>';
   }).join('') + '</g>';
   $('rf-wheel').innerHTML = svg;
 
@@ -94,7 +94,7 @@
 
   var cv = $('rf-confetti');
   var cx = cv.getContext('2d');
-  var COLS = ['#FFD23F', '#FF7A1A', '#E6246E', '#ffffff', '#9b5cf0'];
+  var COLS = ['#fdba74', '#f97316', '#5b21b6', '#ffffff', '#3b1b75'];
   var W = 0;
   var H = 0;
   var bits = [];

@@ -26,7 +26,7 @@
       var c = i * 11.25;
       var p = document.createElementNS(NS, 'path');
       p.setAttribute('d', 'M1500 1500 L' + pt(c - 5.625) + ' A1420 1420 0 0 1 ' + pt(c + 5.625) + ' Z');
-      p.setAttribute('fill', '#3a332e');
+      p.setAttribute('fill', '#2b165f');
       p.setAttribute('fill-opacity', '.86');
       g.appendChild(p);
       var t = document.createElementNS(NS, 'text');
@@ -34,14 +34,14 @@
       t.setAttribute('transform', 'rotate(' + c + ' 1500 1500) translate(1500 500) rotate(-90)');
       t.setAttribute('text-anchor', 'middle');
       t.setAttribute('dominant-baseline', 'middle');
-      t.setAttribute('fill', '#FFD23F');
-      t.setAttribute('stroke', '#1B0F33');
+      t.setAttribute('fill', '#fdba74');
+      t.setAttribute('stroke', '#2b165f');
       t.setAttribute('stroke-width', '14');
       t.setAttribute('paint-order', 'stroke');
       t.setAttribute('font-size', '92');
       t.setAttribute('font-weight', '900');
       t.setAttribute('letter-spacing', '3');
-      t.setAttribute('font-family', "'DM Sans', Arial, sans-serif");
+      t.setAttribute('font-family', "Inter, Arial, Helvetica, sans-serif");
       g.appendChild(t);
     });
     svg.appendChild(g);

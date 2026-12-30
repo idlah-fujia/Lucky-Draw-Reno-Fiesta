@@ -834,15 +834,15 @@ export function createApp(deps) {
     const config = await liveConfig()
     const event = findEvent(config, c.req.param('slug'))
     if (c.req.param('slug') === 'after-event') {
-      return qrPng(c, afterEventFormUrl(c), 'after-event.png', { dark: '#1B0F33', light: '#FFFFFF' })
+      return qrPng(c, afterEventFormUrl(c), 'after-event.png', { dark: '#2b165f', light: '#FFFFFF' })
     }
     if (c.req.param('slug') === 'on-site') {
-      return qrPng(c, onSiteFormUrl(c), 'on-site.png', { dark: '#1B0F33', light: '#FFFFFF' })
+      return qrPng(c, onSiteFormUrl(c), 'on-site.png', { dark: '#2b165f', light: '#FFFFFF' })
     }
     if (!event) throw new HttpError(404, 'Unknown event.')
     const forced = modeFromMount(c.req.query('mount'))
     const mode = forced || (event.mode ? eventMode(event) : 'event_day')
-    return qrPng(c, linkFor(c, mode, event.slug, 'form'), `spin-${event.slug}.png`, { dark: '#1B0F33', light: '#FFFFFF' })
+    return qrPng(c, linkFor(c, mode, event.slug, 'form'), `spin-${event.slug}.png`, { dark: '#2b165f', light: '#FFFFFF' })
   })
 
   const htmlHeaders = { 'Cache-Control': 'no-cache' }
@@ -875,6 +875,13 @@ export function createApp(deps) {
   app.use('/css/*', serveStatic({ root: publicDir }))
   app.use('/js/*', serveStatic({ root: publicDir }))
   app.use('/img/*', serveStatic({ root: publicDir }))
+  app.use('/fonts/*', serveStatic({
+    root: publicDir,
+    onFound: (_path, c) => {
+      c.header('Content-Type', 'font/woff2')
+      c.header('Cache-Control', 'public, max-age=31536000, immutable')
+    }
+  }))
   app.get('/wheel.svg', (c) => {
     c.header('Content-Type', 'image/svg+xml; charset=utf-8')
     c.header('Cache-Control', 'public, max-age=3600')
@@ -884,8 +891,8 @@ export function createApp(deps) {
   app.notFound((c) => {
     if (c.req.path.startsWith('/api/')) return c.json({ error: 'Not found.' }, 404)
     return c.html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found · Sure-Win Spin</title>
-      <body style="font-family:'DM Sans',system-ui,sans-serif;background:#FFF8F1;color:#1B1714;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px">
-      <div style="text-align:center;max-width:28rem"><h1 style="font-size:clamp(1.6rem,6vw,2.2rem);line-height:1.15">That page isn’t on the spin site.</h1><p style="font-size:1.05rem;display:flex;flex-wrap:wrap;gap:12px;justify-content:center"><a href="/" style="min-height:44px;display:inline-flex;align-items:center">Back to the form</a><a href="/spin" style="min-height:44px;display:inline-flex;align-items:center">Big screen</a></p></div></body></html>`, 404)
+      <body style="font-family:Inter,Arial,Helvetica,sans-serif;background:#f5f3ff;color:#4b4569;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px">
+      <div style="text-align:center;max-width:28rem"><img src="/img/reno-fiesta-logo.png" alt="Reno Fiesta" width="160" height="83" style="height:52px;width:auto;margin:0 auto 18px;display:block"><h1 style="font-size:clamp(1.6rem,6vw,2.2rem);line-height:1.15;color:#2b165f;font-weight:700">That page isn’t on the spin site.</h1><p style="font-size:1.05rem;display:flex;flex-wrap:wrap;justify-content:center"><a href="/" style="min-height:44px;display:inline-flex;align-items:center;margin:6px 8px;color:#5b21b6">Back to the form</a><a href="/spin" style="min-height:44px;display:inline-flex;align-items:center;margin:6px 8px;color:#5b21b6">Big screen</a></p></div></body></html>`, 404)
   })
 
   return app
